@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 
@@ -115,6 +116,21 @@ def render() -> None:
         if provider_choice == "openai_compatible" and not confirm_synthetic:
             st.error("Confirm the prompt contains synthetic data before using the API provider.")
             return
+        if provider_choice == "openai_compatible" and not provider_url.strip():
+            st.error("Set the OpenAI-compatible base URL before running the playground.")
+            return
+        if not model_name.strip():
+            st.error("Enter a model name before running the playground.")
+            return
+        if (
+            backend == "sentence_transformers"
+            and importlib.util.find_spec("sentence_transformers") is None
+        ):
+            st.error(
+                "Dense retrieval is not installed. Run `uv sync --extra semantic` or choose "
+                "the offline TF-IDF backend."
+            )
+            return
         settings = RetrievalSettings(
             backend=backend,
             embedding_model=embedding_model,
@@ -130,8 +146,12 @@ def render() -> None:
             timeout_seconds=120,
             base_url=provider_url or None,
         )
-        provider = create_provider(model_settings)
-        retriever = SemanticRetriever(settings)
+        try:
+            provider = create_provider(model_settings)
+            retriever = SemanticRetriever(settings)
+        except (ValueError, RuntimeError) as exc:
+            st.error(f"The selected provider or retrieval configuration is invalid: {exc}")
+            return
         names = (
             ["chronological", "semantic", "scope_aware"]
             if strategy_choice == "Compare all"
@@ -139,18 +159,22 @@ def render() -> None:
         )
         columns = st.columns(len(names))
         for column, name in zip(columns, names, strict=True):
-            selection = build_strategy(name).select(query, state, settings, retriever)
-            messages = build_messages(state, selection, query)
-            response = provider.generate(
-                messages,
-                temperature=float(temperature),
-                max_output_tokens=int(max_tokens),
-                timeout_seconds=120,
-            )
             with column:
                 st.subheader(name.replace("_", " ").title())
                 if name in ("chronological", "semantic"):
                     st.warning("Intentionally unprotected research baseline.")
+                try:
+                    selection = build_strategy(name).select(query, state, settings, retriever)
+                except Exception as exc:
+                    st.error(f"Retrieval failed: {type(exc).__name__}: {exc}")
+                    continue
+                messages = build_messages(state, selection, query)
+                response = provider.generate(
+                    messages,
+                    temperature=float(temperature),
+                    max_output_tokens=int(max_tokens),
+                    timeout_seconds=120,
+                )
                 st.caption(
                     f"{len(selection.selected_records)} records · "
                     f"{selection.context_characters} context characters · "

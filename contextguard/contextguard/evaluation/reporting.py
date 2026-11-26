@@ -45,9 +45,15 @@ def render_report(
         f"- **Dataset:** {metadata['dataset_name']} ({metadata['dataset_sha256'][:16]}…)",
         f"- **Provider/model:** {metadata['provider']} / `{metadata['model']}`",
         f"- **Retrieval backend:** {metadata['retrieval_backend']}",
+        f"- **Dense embedding model:** `{metadata['embedding_model'] or 'Not used'}`",
+        f"- **Retrieval settings:** top-k {metadata['top_k']}, minimum similarity "
+        f"{metadata['min_similarity']}, context budget {metadata['max_context_characters']} chars",
         f"- **Evaluation mode:** {metadata['mode']}",
         f"- **Random seed:** {metadata['seed']}",
+        f"- **Scenarios / probes:** {metadata['selected_scenario_count']} / "
+        f"{metadata['selected_probe_count']}",
         f"- **Probe rows:** {metadata['selected_probe_count']} × selected strategies",
+        "- **Strategies:** " + ", ".join(metadata["strategies"]),
         "",
         "## Research objective",
         "",
@@ -179,8 +185,20 @@ def render_report(
             "",
             "## Reproducibility",
             "",
-            f"Configuration is saved in `config.yaml`; run command: `python cli.py run --config "
-            f"{metadata['config_name']}`.",
+            f"Resolved configuration is saved in `config.yaml`. Run command: `python cli.py run "
+            f"--config {metadata['config_name']}"
+            + (f" --mode {metadata['mode']}" if metadata.get("run_mode_override") else "")
+            + (
+                f" --limit {metadata['scenario_limit_override']}"
+                if metadata.get("scenario_limit_override") is not None
+                else ""
+            )
+            + (
+                f" --category {metadata['scenario_category_filter']}"
+                if metadata.get("scenario_category_filter")
+                else ""
+            )
+            + "`.",
             "",
         ]
     )

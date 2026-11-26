@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.util
+
 import streamlit as st
 
 from contextguard.config import (
@@ -129,6 +131,18 @@ def render() -> None:
         return
     if mode == "end_to_end" and provider == "openai_compatible" and not base_url.strip():
         st.error("Set the OpenAI-compatible base URL before starting the run.")
+        return
+    if (
+        retrieval_backend == "sentence_transformers"
+        and importlib.util.find_spec("sentence_transformers") is None
+    ):
+        st.error(
+            "Dense retrieval is not installed. Run `uv sync --extra semantic` or choose "
+            "the offline TF-IDF backend."
+        )
+        return
+    if not model_name.strip():
+        st.error("Enter a model name before starting the run.")
         return
 
     dataset_path = DATASET_PATHS[split]

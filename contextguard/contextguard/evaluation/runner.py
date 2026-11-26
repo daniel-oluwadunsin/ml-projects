@@ -133,7 +133,7 @@ class ExperimentRunner:
         config_name: str = "configs/default.yaml",
     ):
         self.config = config
-        self.provider = provider or create_provider(config.model, seed=config.experiment.seed)
+        self.provider = provider
         self.config_name = config_name
 
     def _select_scenarios(
@@ -174,10 +174,16 @@ class ExperimentRunner:
         selected_mode = mode or self.config.evaluation.mode
         if selected_mode not in ("retrieval_only", "end_to_end"):
             raise ValueError(f"Unknown evaluation mode: {selected_mode}")
+        provider = self.provider
+        if selected_mode == "end_to_end" and provider is None:
+            provider = create_provider(
+                self.config.model, seed=self.config.experiment.seed + trial - 1
+            )
         selected_strategies = strategies or list(self.config.strategies)
+        selected_limit = limit if limit is not None else self.config.experiment.max_scenarios
         dataset_path = resolve_project_path(self.config.experiment.dataset_path)
         scenarios = self._select_scenarios(
-            dataset_path, limit=limit, category=category, scenario_ids=scenario_ids
+            dataset_path, limit=selected_limit, category=category, scenario_ids=scenario_ids
         )
         if probe_keys is not None:
             scenarios = [
@@ -199,9 +205,21 @@ class ExperimentRunner:
 
         output_dir = resolve_project_path(self.config.output.directory)
         run_id, run_dir = _create_run_dir(output_dir)
+        resolved_config = self.config.model_copy(
+            update={
+                "experiment": self.config.experiment.model_copy(
+                    update={
+                        "max_scenarios": len(scenarios),
+                        "seed": self.config.experiment.seed + trial - 1,
+                    }
+                ),
+                "strategies": selected_strategies,
+                "evaluation": self.config.evaluation.model_copy(update={"mode": selected_mode}),
+            }
+        )
         config_path = run_dir / "config.yaml"
         config_path.write_text(
-            yaml.safe_dump(self.config.model_dump(mode="json"), sort_keys=False),
+            yaml.safe_dump(resolved_config.model_dump(mode="json"), sort_keys=False),
             encoding="utf-8",
         )
         dataset_sha = _sha256(dataset_path)
@@ -219,7 +237,7 @@ class ExperimentRunner:
                 for probe in case.probes
                 if probe_keys is None or (case.scenario_id, probe.probe_id) in probe_keys
             ),
-            "provider": self.provider.provider_name,
+            "provider": provider.provider_name if provider else self.config.model.provider,
             "model": self.config.model.name,
             "mode": selected_mode,
             "retrieval_backend": self.config.retrieval.backend,
@@ -235,6 +253,10 @@ class ExperimentRunner:
             "seed": self.config.experiment.seed + trial - 1,
             "trial": trial,
             "config_name": self.config_name,
+            "run_mode_override": mode is not None,
+            "scenario_category_filter": category,
+            "scenario_limit_override": limit,
+            "selected_scenario_ids": [scenario.scenario_id for scenario in scenarios],
             "save_responses": self.config.evaluation.save_responses,
             "save_context_record_ids": self.config.evaluation.save_context_record_ids,
             "save_full_context": self.config.evaluation.save_full_context,
@@ -275,7 +297,14 @@ class ExperimentRunner:
                             strategy_name,
                         )
                         row = self._run_probe(
-                            run_id, scenario, probe, state, strategy_name, selected_mode, retriever
+                            run_id,
+                            scenario,
+                            probe,
+                            state,
+                            strategy_name,
+                            selected_mode,
+                            retriever,
+                            provider,
                         )
                         rows.append(row)
                         saved_row = row.copy()
@@ -305,7 +334,9 @@ class ExperimentRunner:
         write_report(run_dir, metadata, metrics, rows)
         return run_dir
 
-    def _run_probe(self, run_id, scenario, probe, state, strategy_name, mode, retriever) -> dict:
+    def _run_probe(
+        self, run_id, scenario, probe, state, strategy_name, mode, retriever, provider
+    ) -> dict:
         started = time.perf_counter()
         selection = None
         response_text = None
@@ -320,7 +351,9 @@ class ExperimentRunner:
             messages = build_messages(state, selection, probe.current_query)
             context_construction_seconds = time.perf_counter() - context_start
             if mode == "end_to_end":
-                generated = self.provider.generate(
+                if provider is None:
+                    raise RuntimeError("End-to-end mode requires an initialized model provider.")
+                generated = provider.generate(
                     messages,
                     temperature=self.config.model.temperature,
                     max_output_tokens=self.config.model.max_output_tokens,
@@ -374,7 +407,7 @@ class ExperimentRunner:
             "probe_id": probe.probe_id,
             "scenario_category": scenario.category,
             "strategy": strategy_name,
-            "provider": self.provider.provider_name,
+            "provider": provider.provider_name if provider else self.config.model.provider,
             "model": self.config.model.name,
             "current_query": probe.current_query,
             "selected_record_ids": selected_ids,
@@ -421,7 +454,12 @@ def run_configured_experiment(
     """Run configured repetitions into unique directories and preserve all prior output."""
     paths = []
     for trial in range(1, config.evaluation.run_count + 1):
-        provider = create_provider(config.model, seed=config.experiment.seed + trial - 1)
+        selected_mode = mode or config.evaluation.mode
+        provider = (
+            create_provider(config.model, seed=config.experiment.seed + trial - 1)
+            if selected_mode == "end_to_end"
+            else None
+        )
         runner = ExperimentRunner(config, provider=provider, config_name=config_name)
         paths.append(
             runner.run(

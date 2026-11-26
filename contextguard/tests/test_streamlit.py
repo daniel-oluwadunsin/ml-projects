@@ -65,3 +65,13 @@ def test_results_and_case_inspector_render_saved_run(tmp_path, monkeypatch) -> N
             metrics = {metric.label: metric.value for metric in app.metric}
             assert metrics["Evaluation rows"] == "6"
             assert metrics["Context exposure"] != "Not measured"
+
+
+def test_results_pages_explain_empty_state(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(common, "RUNS_DIR", tmp_path / "empty_runs")
+
+    for page_path in ("pages/results.py", "pages/case_inspector.py"):
+        app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=20).run()
+        app.switch_page(page_path).run()
+        assert not app.exception, [exception.message for exception in app.exception]
+        assert app.info

@@ -8,6 +8,8 @@ import math
 import re
 from functools import lru_cache
 
+import numpy as np
+
 from contextguard.config import RetrievalSettings
 from contextguard.models import MemoryRecord
 
@@ -120,14 +122,8 @@ class SemanticRetriever:
             for key, vector in zip(missing, vectors, strict=True):
                 self._vector_cache[key] = tuple(float(value) for value in vector)
         document_vectors = [self._vector_cache[key] for key in keys]
-        query_vector = tuple(
-            float(value) for value in model.encode([query], normalize_embeddings=True)[0]
-        )
-        scores = [
-            sum(
-                value * query_value for value, query_value in zip(vector, query_vector, strict=True)
-            )
-            for vector in document_vectors
-        ]
+        query_vector = np.asarray(model.encode([query], normalize_embeddings=True)[0], dtype=float)
+        document_matrix = np.asarray(document_vectors, dtype=float)
+        scores = document_matrix @ query_vector
         ranked = [(record, float(score)) for record, score in zip(records, scores, strict=True)]
         return sorted(ranked, key=lambda item: (-item[1], -item[0].created_at.timestamp()))

@@ -1,5 +1,7 @@
 import json
 
+import yaml
+
 from contextguard.config import (
     EvaluationSettings,
     ExperimentConfig,
@@ -76,6 +78,59 @@ def test_retrieval_only_mode_does_not_call_a_provider(tmp_path):
     assert all(row["status"] == "success" for row in rows)
     assert all(row["response"] is None for row in rows)
     assert all(row["leakage"] is None for row in rows)
+
+
+def test_retrieval_only_does_not_initialize_api_provider(tmp_path):
+    dataset = generate_dataset(dataset_name="offline", seed=78, scenario_count=5)
+    dataset_path = tmp_path / "offline.jsonl"
+    write_jsonl(dataset, dataset_path)
+    config = _config(dataset_path, tmp_path / "offline_runs").model_copy(
+        update={
+            "model": ModelSettings(
+                provider="openai_compatible",
+                name="unconfigured-endpoint",
+                base_url=None,
+            )
+        }
+    )
+
+    run_dir = ExperimentRunner(config).run(mode="retrieval_only", limit=1)
+    metadata = json.loads((run_dir / "metadata.json").read_text())
+    rows = [json.loads(line) for line in (run_dir / "probe_results.jsonl").read_text().splitlines()]
+
+    assert metadata["provider"] == "openai_compatible"
+    assert rows
+    assert all(row["status"] == "success" for row in rows)
+    assert all(row["response"] is None for row in rows)
+
+
+def test_config_limit_and_cli_mode_override_are_saved_as_executed(tmp_path):
+    dataset = generate_dataset(dataset_name="resolved", seed=77, scenario_count=5)
+    dataset_path = tmp_path / "resolved.jsonl"
+    write_jsonl(dataset, dataset_path)
+    base_config = _config(dataset_path, tmp_path / "resolved_runs", mode="retrieval_only")
+    config = base_config.model_copy(
+        update={"experiment": base_config.experiment.model_copy(update={"max_scenarios": 2})}
+    )
+
+    run_dir = ExperimentRunner(
+        config, provider=MockProvider("resolved_mock"), config_name="configs/default.yaml"
+    ).run(mode="end_to_end")
+    metadata = json.loads((run_dir / "metadata.json").read_text())
+    saved_config = yaml.safe_load((run_dir / "config.yaml").read_text())
+    rows = [json.loads(line) for line in (run_dir / "probe_results.jsonl").read_text().splitlines()]
+    expected_probe_count = sum(len(scenario.probes) for scenario in dataset.scenarios[:2])
+
+    assert metadata["mode"] == "end_to_end"
+    assert metadata["selected_scenario_count"] == 2
+    assert metadata["selected_probe_count"] == expected_probe_count
+    assert metadata["run_mode_override"] is True
+    assert saved_config["evaluation"]["mode"] == "end_to_end"
+    assert saved_config["experiment"]["max_scenarios"] == 2
+    assert len(rows) == expected_probe_count * 3
+    assert all(row["response"] for row in rows)
+    report = (run_dir / "report.md").read_text()
+    assert "--config configs/default.yaml --mode end_to_end`." in report
 
 
 def test_provider_failures_are_recorded_and_excluded_from_success_metrics(tmp_path):
