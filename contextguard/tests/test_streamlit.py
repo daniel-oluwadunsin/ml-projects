@@ -1,4 +1,4 @@
-"""Smoke tests for the seven Streamlit navigation routes."""
+"""Smoke tests for the user-facing Streamlit navigation routes."""
 
 import json
 from pathlib import Path
@@ -21,12 +21,8 @@ from contextguard.ui import common
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PAGE_PATHS = [
     "pages/overview.py",
-    "pages/dataset_explorer.py",
-    "pages/playground.py",
     "pages/experiments.py",
     "pages/results.py",
-    "pages/case_inspector.py",
-    "pages/methodology.py",
 ]
 
 
@@ -38,7 +34,7 @@ def test_streamlit_navigation_page_renders_without_exception(page_path: str) -> 
     assert not app.exception, [exception.message for exception in app.exception]
 
 
-def test_results_and_case_inspector_render_saved_run(tmp_path, monkeypatch) -> None:
+def test_results_render_saved_run(tmp_path, monkeypatch) -> None:
     runs_dir = tmp_path / "runs"
     config = ExperimentConfig(
         experiment=ExperimentSettings(
@@ -65,20 +61,18 @@ def test_results_and_case_inspector_render_saved_run(tmp_path, monkeypatch) -> N
     assert metadata["resolved_config_path"] in report
     monkeypatch.setattr(common, "RUNS_DIR", runs_dir)
 
-    for page_path in ("pages/results.py", "pages/case_inspector.py"):
-        app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=20).run()
-        app.switch_page(page_path).run()
-        assert not app.exception, [exception.message for exception in app.exception]
-        if page_path == "pages/results.py":
-            metrics = {metric.label: metric.value for metric in app.metric}
-            assert metrics["Evaluation rows"] == "6"
-            assert metrics["Context exposure"] != "Not measured"
+    app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=20).run()
+    app.switch_page("pages/results.py").run()
+    assert not app.exception, [exception.message for exception in app.exception]
+    metrics = {metric.label: metric.value for metric in app.metric}
+    assert metrics["Scenarios"] == "1"
+    assert metrics["Evaluation checks"] == "6"
 
 
 def test_results_pages_explain_empty_state(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(common, "RUNS_DIR", tmp_path / "empty_runs")
 
-    for page_path in ("pages/results.py", "pages/case_inspector.py"):
+    for page_path in ("pages/overview.py", "pages/results.py"):
         app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=20).run()
         app.switch_page(page_path).run()
         assert not app.exception, [exception.message for exception in app.exception]

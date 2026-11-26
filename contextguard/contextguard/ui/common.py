@@ -17,6 +17,11 @@ DATASET_PATHS = {
     "Development (20 scenarios)": PROJECT_ROOT / "datasets" / "development.jsonl",
 }
 
+DATASET_LABELS = {
+    "Benchmark (100 scenarios)": "Full benchmark",
+    "Development (20 scenarios)": "Quick check",
+}
+
 
 def scenarios_for(label: str) -> list[Scenario]:
     path = DATASET_PATHS[label]
