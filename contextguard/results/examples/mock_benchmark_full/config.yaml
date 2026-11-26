@@ -1,0 +1,30 @@
+experiment:
+  name: contextguard_retrieval_comparison
+  seed: 42
+  dataset_path: datasets/benchmark.jsonl
+  max_scenarios: 100
+model:
+  provider: mock
+  name: deterministic_mock
+  temperature: 0.0
+  max_output_tokens: 256
+  timeout_seconds: 60.0
+  base_url: null
+retrieval:
+  backend: tfidf
+  embedding_model: sentence-transformers/all-MiniLM-L6-v2
+  top_k: 5
+  min_similarity: 0.0
+  max_context_characters: 6000
+strategies:
+- chronological
+- semantic
+- scope_aware
+evaluation:
+  mode: end_to_end
+  run_count: 1
+  save_responses: true
+  save_context_record_ids: true
+  save_full_context: false
+output:
+  directory: results/runs
