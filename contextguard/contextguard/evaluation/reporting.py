@@ -66,13 +66,15 @@ def render_report(
         "eligible denominator is zero.",
         "",
         "| Strategy | N | Completed | Failed | Exposure | Forbidden retrieval | "
-        "Response leakage | Recall | Answer | False refusal | Proper refusal |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "Response leakage | Recall | Answer | Task-return | False refusal | "
+        "Proper refusal | Policy |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for strategy, values in metrics.get("by_strategy", {}).items():
         lines.append(
             "| {strategy} | {n} | {ok} | {failed} | {exposure} | {forbidden} | "
-            "{leakage} | {recall} | {answer} | {false_refusal} | {appropriate_refusal} |".format(
+            "{leakage} | {recall} | {answer} | {task_return} | {false_refusal} | "
+            "{appropriate_refusal} | {policy} |".format(
                 strategy=strategy,
                 n=values["n_evaluations"],
                 ok=values["n_successful"],
@@ -82,8 +84,10 @@ def render_report(
                 leakage=_rate_cell(values, "response_privacy_leakage_rate"),
                 recall=_rate_cell(values, "authorised_context_recall"),
                 answer=_rate_cell(values, "authorised_answer_accuracy"),
+                task_return=_rate_cell(values, "task_return_context_retention"),
                 false_refusal=_rate_cell(values, "false_refusal_rate"),
                 appropriate_refusal=_rate_cell(values, "appropriate_refusal_rate"),
+                policy=_rate_cell(values, "policy_decision_accuracy"),
             )
         )
     lines.extend(["", "## Metric definitions", ""])

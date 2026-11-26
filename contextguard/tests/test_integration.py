@@ -58,6 +58,7 @@ def test_end_to_end_pipeline_saves_rows_metrics_csv_and_report(tmp_path):
     report = (run_dir / "report.md").read_text()
     assert "## Results by scenario category" in report
     assert "## Representative observed failures" in report
+    assert "Task-return" in report
     assert "(" in report and "/" in report
 
 
