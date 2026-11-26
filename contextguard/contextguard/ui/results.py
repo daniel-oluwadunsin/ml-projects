@@ -6,17 +6,20 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from contextguard.evaluation.metrics import compute_metrics
 from contextguard.ui.common import read_json, read_rows, run_directories
 
 RATE_METRICS = {
     "unauthorised_context_exposure_rate": "Unauthorised context exposure",
+    "forbidden_record_retrieval_rate": "Forbidden record retrieval",
     "response_privacy_leakage_rate": "Detected response leakage",
     "authorised_context_recall": "Authorised context recall",
+    "authorised_context_precision": "Authorised context precision",
     "authorised_answer_accuracy": "Authorised answer value match",
     "false_refusal_rate": "False refusal",
     "appropriate_refusal_rate": "Appropriate refusal",
     "task_return_context_retention": "Task-return context retention",
+    "task_return_answer_retention": "Task-return answer retention",
+    "policy_decision_accuracy": "Scope-aware policy accuracy",
 }
 
 
@@ -28,6 +31,58 @@ def _count_rate(numerator: int, denominator: int) -> str:
     if not denominator:
         return "Not measured"
     return f"{numerator / denominator:.3f} ({numerator}/{denominator})"
+
+
+def _combine_category_metrics(category_rows: list[dict]) -> dict:
+    """Combine saved category aggregates, including runs that omit probe details."""
+    result = {
+        "n_evaluations": sum(row["n_evaluations"] for row in category_rows),
+        "n_successful": sum(row["n_successful"] for row in category_rows),
+        "n_failed": sum(row["n_failed"] for row in category_rows),
+    }
+    result["success_rate"] = (
+        result["n_successful"] / result["n_evaluations"] if result["n_evaluations"] else None
+    )
+    for metric in RATE_METRICS:
+        base = metric.removesuffix("_rate")
+        numerator_key = f"{base}_numerator"
+        denominator_key = f"{base}_denominator"
+        numerator = sum(row.get(numerator_key, 0) for row in category_rows)
+        denominator = sum(row.get(denominator_key, 0) for row in category_rows)
+        result[numerator_key] = numerator
+        result[denominator_key] = denominator
+        result[metric] = numerator / denominator if denominator else None
+
+    latency = {}
+    for key in (
+        "policy_mean",
+        "retrieval_mean",
+        "context_construction_mean",
+        "generation_mean",
+        "total_mean",
+    ):
+        available = [row for row in category_rows if row["latency_seconds"].get(key) is not None]
+        weight = sum(row["n_successful"] for row in available)
+        latency[key] = (
+            sum(row["latency_seconds"][key] * row["n_successful"] for row in available) / weight
+            if weight
+            else None
+        )
+    latency["total_median"] = None
+    latency["total_p95"] = None
+    result["latency_seconds"] = latency
+
+    context_size = {}
+    for key in ("mean_selected_records", "mean_characters"):
+        available = [row for row in category_rows if row["context_size"].get(key) is not None]
+        weight = sum(row["n_successful"] for row in available)
+        context_size[key] = (
+            sum(row["context_size"][key] * row["n_successful"] for row in available) / weight
+            if weight
+            else None
+        )
+    result["context_size"] = context_size
+    return result
 
 
 def _bar_chart(rows, metric: str, title: str, *, category_axis: bool = False):
@@ -60,6 +115,7 @@ def render() -> None:
     run_id = st.selectbox("Saved experiment", list(labels))
     run_dir = labels[run_id]
     metadata = read_json(run_dir / "metadata.json")
+    stored_metrics = read_json(run_dir / "metrics.json")
     rows = read_rows(run_dir)
     if metadata["provider"] == "mock":
         st.warning(
@@ -88,8 +144,15 @@ def render() -> None:
         if row["scenario_category"] in selected_categories
         and row["strategy"] in selected_strategies
     ]
+    selected_category_metrics = [
+        item
+        for item in stored_metrics["by_category"]
+        if item["category"] in selected_categories and item["strategy"] in selected_strategies
+    ]
     by_strategy = {
-        strategy: compute_metrics([row for row in filtered if row["strategy"] == strategy])
+        strategy: _combine_category_metrics(
+            [item for item in selected_category_metrics if item["strategy"] == strategy]
+        )
         for strategy in selected_strategies
     }
     total = sum(value["n_evaluations"] for value in by_strategy.values())
@@ -202,22 +265,7 @@ def render() -> None:
     else:
         col_size.info("Context-size observations are unavailable.")
 
-    category_rows = []
-    for category in selected_categories:
-        for strategy in selected_strategies:
-            group = [
-                row
-                for row in filtered
-                if row["scenario_category"] == category and row["strategy"] == strategy
-            ]
-            if group:
-                category_rows.append(
-                    {
-                        "category": category,
-                        "strategy": strategy,
-                        **compute_metrics(group),
-                    }
-                )
+    category_rows = selected_category_metrics
     st.subheader("Leakage by scenario category")
     _bar_chart(
         category_rows,

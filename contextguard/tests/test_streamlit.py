@@ -47,7 +47,11 @@ def test_results_and_case_inspector_render_saved_run(tmp_path, monkeypatch) -> N
         ),
         model=ModelSettings(provider="mock", name="ui_test_mock"),
         retrieval=RetrievalSettings(backend="tfidf", top_k=5, max_context_characters=4000),
-        evaluation=EvaluationSettings(mode="end_to_end"),
+        evaluation=EvaluationSettings(
+            mode="end_to_end",
+            save_responses=False,
+            save_context_record_ids=False,
+        ),
         output=OutputSettings(directory=runs_dir),
     )
     ExperimentRunner(config, provider=MockProvider("ui_test_mock")).run(limit=1)
@@ -57,3 +61,7 @@ def test_results_and_case_inspector_render_saved_run(tmp_path, monkeypatch) -> N
         app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=20).run()
         app.switch_page(page_path).run()
         assert not app.exception, [exception.message for exception in app.exception]
+        if page_path == "pages/results.py":
+            metrics = {metric.label: metric.value for metric in app.metric}
+            assert metrics["Evaluation rows"] == "6"
+            assert metrics["Context exposure"] != "Not measured"

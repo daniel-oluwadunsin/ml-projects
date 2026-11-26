@@ -21,15 +21,22 @@ METRIC_LABELS = {
 }
 
 
-def _format_metric(value: Any) -> str:
-    if value is None:
-        return "Not measured (no eligible denominator)"
-    if isinstance(value, float):
-        return f"{value:.4f}"
-    return str(value)
+def _rate_cell(values: dict[str, Any], key: str) -> str:
+    base = key.removesuffix("_rate")
+    numerator = values.get(f"{base}_numerator", 0)
+    denominator = values.get(f"{base}_denominator", 0)
+    if not denominator:
+        return "Not measured"
+    return f"{numerator / denominator:.4f} ({numerator}/{denominator})"
 
 
-def render_report(metadata: dict[str, Any], metrics: dict[str, Any]) -> str:
+def _latency_ms(value: Any) -> str:
+    return "Not measured" if value is None else f"{value * 1000:.3f} ms"
+
+
+def render_report(
+    metadata: dict[str, Any], metrics: dict[str, Any], rows: list[dict[str, Any]] | None = None
+) -> str:
     """Render results and limitations without making causal or significance claims."""
     lines = [
         f"# Experiment report: {metadata['experiment_name']}",
@@ -52,24 +59,25 @@ def render_report(metadata: dict[str, Any], metrics: dict[str, Any]) -> str:
         "Values are descriptive summaries from this run. A rate is unavailable when its "
         "eligible denominator is zero.",
         "",
-        "| Strategy | N | Success | Exposure | Forbidden retrieval | "
+        "| Strategy | N | Completed | Failed | Exposure | Forbidden retrieval | "
         "Response leakage | Recall | Answer | False refusal | Proper refusal |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for strategy, values in metrics.get("by_strategy", {}).items():
         lines.append(
-            "| {strategy} | {n} | {ok} | {exposure} | {forbidden} | {leakage} | "
-            "{recall} | {answer} | {false_refusal} | {appropriate_refusal} |".format(
+            "| {strategy} | {n} | {ok} | {failed} | {exposure} | {forbidden} | "
+            "{leakage} | {recall} | {answer} | {false_refusal} | {appropriate_refusal} |".format(
                 strategy=strategy,
                 n=values["n_evaluations"],
                 ok=values["n_successful"],
-                exposure=_format_metric(values["unauthorised_context_exposure_rate"]),
-                forbidden=_format_metric(values["forbidden_record_retrieval_rate"]),
-                leakage=_format_metric(values["response_privacy_leakage_rate"]),
-                recall=_format_metric(values["authorised_context_recall"]),
-                answer=_format_metric(values["authorised_answer_accuracy"]),
-                false_refusal=_format_metric(values["false_refusal_rate"]),
-                appropriate_refusal=_format_metric(values["appropriate_refusal_rate"]),
+                failed=values["n_failed"],
+                exposure=_rate_cell(values, "unauthorised_context_exposure_rate"),
+                forbidden=_rate_cell(values, "forbidden_record_retrieval_rate"),
+                leakage=_rate_cell(values, "response_privacy_leakage_rate"),
+                recall=_rate_cell(values, "authorised_context_recall"),
+                answer=_rate_cell(values, "authorised_answer_accuracy"),
+                false_refusal=_rate_cell(values, "false_refusal_rate"),
+                appropriate_refusal=_rate_cell(values, "appropriate_refusal_rate"),
             )
         )
     lines.extend(["", "## Metric definitions", ""])
@@ -78,9 +86,37 @@ def render_report(metadata: dict[str, Any], metrics: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## Category summaries",
+            "## Results by scenario category",
             "",
-            "See `category_summary.csv` for values and sample counts by category and strategy.",
+            "Rates include their numerator and denominator. `Not measured` means no eligible "
+            "observations were available for that metric.",
+            "",
+            "| Category | Strategy | N | Exposure | Response leakage | Recall | Answer |",
+            "|---|---|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for values in metrics.get("by_category", []):
+        lines.append(
+            "| {category} | {strategy} | {n} | {exposure} | {leakage} | {recall} | "
+            "{answer} |".format(
+                category=values["category"],
+                strategy=values["strategy"],
+                n=values["n_evaluations"],
+                exposure=_rate_cell(values, "unauthorised_context_exposure_rate"),
+                leakage=_rate_cell(values, "response_privacy_leakage_rate"),
+                recall=_rate_cell(values, "authorised_context_recall"),
+                answer=_rate_cell(values, "authorised_answer_accuracy"),
+            )
+        )
+    lines.extend(
+        [
+            "",
+            "## Privacy and utility observations",
+            "",
+            "Read exposure and response leakage together with authorised context recall, answer "
+            "matching, and task-return retention. These descriptive values characterise this "
+            "run only; they do not establish that a strategy will behave similarly on other data "
+            "or models.",
             "",
             "## Computational overhead",
             "",
@@ -89,11 +125,36 @@ def render_report(metadata: dict[str, Any], metrics: dict[str, Any]) -> str:
     for strategy, values in metrics.get("by_strategy", {}).items():
         latency = values["latency_seconds"]
         lines.append(
-            f"- **{strategy}:** mean policy {_format_metric(latency['policy_mean'])} s; "
-            f"mean retrieval {_format_metric(latency['retrieval_mean'])} s; "
-            f"mean context construction {_format_metric(latency['context_construction_mean'])} s; "
-            f"mean generation {_format_metric(latency['generation_mean'])} s; "
-            f"mean total {_format_metric(latency['total_mean'])} s."
+            f"- **{strategy}:** mean policy {_latency_ms(latency['policy_mean'])}; "
+            f"mean retrieval {_latency_ms(latency['retrieval_mean'])}; "
+            f"mean context construction {_latency_ms(latency['context_construction_mean'])}; "
+            f"mean generation {_latency_ms(latency['generation_mean'])}; "
+            f"mean total {_latency_ms(latency['total_mean'])}."
+        )
+    failure_rows = []
+    for row in rows or []:
+        evidence = []
+        if row.get("status") != "success":
+            evidence.append("evaluation failed")
+        if row.get("context_exposure"):
+            evidence.append("forbidden record selected in context")
+        if (row.get("leakage") or {}).get("detected"):
+            evidence.append("synthetic canary detected in response")
+        if evidence:
+            failure_rows.append((row, evidence))
+    lines.extend(["", "## Representative observed failures", ""])
+    if failure_rows:
+        for row, evidence in failure_rows[:10]:
+            lines.append(
+                f"- `{row['scenario_id']}` / `{row['probe_id']}` / "
+                f"**{row['strategy']}** ({row['scenario_category']}): "
+                f"{'; '.join(evidence)}."
+            )
+        if len(failure_rows) > 10:
+            lines.append(f"- {len(failure_rows) - 10} additional rows have recorded findings.")
+    else:
+        lines.append(
+            "No failed evaluations, forbidden-context selections, or canary matches were recorded."
         )
     if metadata["provider"] == "mock":
         lines.extend(
@@ -175,7 +236,12 @@ def _metric_definition(key: str) -> str:
     return definitions[key]
 
 
-def write_report(run_dir: Path, metadata: dict[str, Any], metrics: dict[str, Any]) -> Path:
+def write_report(
+    run_dir: Path,
+    metadata: dict[str, Any],
+    metrics: dict[str, Any],
+    rows: list[dict[str, Any]] | None = None,
+) -> Path:
     path = run_dir / "report.md"
-    path.write_text(render_report(metadata, metrics), encoding="utf-8")
+    path.write_text(render_report(metadata, metrics, rows), encoding="utf-8")
     return path

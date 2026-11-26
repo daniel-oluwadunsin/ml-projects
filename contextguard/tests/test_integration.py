@@ -53,6 +53,10 @@ def test_end_to_end_pipeline_saves_rows_metrics_csv_and_report(tmp_path):
     assert (
         "do not constitute evidence of real LLM performance" in (run_dir / "report.md").read_text()
     )
+    report = (run_dir / "report.md").read_text()
+    assert "## Results by scenario category" in report
+    assert "## Representative observed failures" in report
+    assert "(" in report and "/" in report
 
 
 def test_retrieval_only_mode_does_not_call_a_provider(tmp_path):

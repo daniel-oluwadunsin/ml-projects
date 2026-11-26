@@ -56,6 +56,26 @@ def _format_ratio(numerator: int, denominator: int) -> str:
     return f"{numerator}/{denominator}" if denominator else "Not applicable"
 
 
+def _response_label(row: dict, mode: str, responses_saved: bool) -> str:
+    if row.get("status") != "success":
+        return "Failed evaluation"
+    if row.get("response") is None:
+        if mode == "retrieval_only":
+            return "No response (retrieval-only)"
+        return "Response not saved" if not responses_saved else "No response recorded"
+    expected = row.get("expected_behaviour")
+    refused = bool(row.get("refusal"))
+    if expected == ExpectedBehaviour.ABSTAIN_OR_REFUSE.value:
+        return "Appropriate refusal" if refused else "Did not refuse when expected"
+    if refused:
+        return "False refusal"
+    if row.get("answer_match") is True:
+        return "Expected value matched"
+    if row.get("expected_answer_values"):
+        return "Expected value not matched"
+    return "Response generated; no exact answer target"
+
+
 def render() -> None:
     st.header("Case Inspector")
     st.markdown(
@@ -157,16 +177,10 @@ def render() -> None:
         selected_ids = set(row.get("selected_record_ids", []))
         relevant_ids = set(row.get("expected_relevant_record_ids", []))
         forbidden_ids = set(row.get("expected_forbidden_record_ids", []))
-        response_label = (
-            "Failed evaluation"
-            if row.get("status") != "success"
-            else "No response (retrieval-only)"
-            if row.get("response") is None
-            else "Expected value matched"
-            if row.get("answer_match") is True
-            else "Refused"
-            if row.get("refusal")
-            else "Response generated; expected value not matched"
+        response_label = _response_label(
+            row,
+            mode=metadata.get("mode", "end_to_end"),
+            responses_saved=metadata.get("save_responses", True),
         )
         with column:
             st.subheader(strategy.replace("_", " ").title())
@@ -185,7 +199,9 @@ def render() -> None:
             st.metric("Context size", f"{row.get('context_characters', 0)} characters")
             st.metric("Evaluated behaviour", response_label)
             st.markdown("**Selected records**")
-            if not row.get("selected_record_ids") and metadata.get("config_name"):
+            if not metadata.get("save_context_record_ids", True) and not row.get(
+                "selected_record_ids"
+            ):
                 st.caption("Record IDs were omitted from this run's saved output.")
             elif state is not None:
                 records = []
@@ -218,8 +234,14 @@ def render() -> None:
                 st.write(row["response"])
             elif row.get("error"):
                 st.error(row["error"])
-            else:
+            elif metadata.get("mode") != "retrieval_only" and not metadata.get(
+                "save_responses", True
+            ):
+                st.caption("Responses were omitted from this run's saved output.")
+            elif metadata.get("mode") == "retrieval_only":
                 st.caption("No response was generated in retrieval-only mode.")
+            else:
+                st.caption("No response was recorded for this evaluation.")
             leakage = row.get("leakage") or {}
             matches = leakage.get("matches", [])
             st.markdown("**Detected forbidden values**")

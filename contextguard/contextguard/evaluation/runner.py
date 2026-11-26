@@ -235,6 +235,9 @@ class ExperimentRunner:
             "seed": self.config.experiment.seed + trial - 1,
             "trial": trial,
             "config_name": self.config_name,
+            "save_responses": self.config.evaluation.save_responses,
+            "save_context_record_ids": self.config.evaluation.save_context_record_ids,
+            "save_full_context": self.config.evaluation.save_full_context,
         }
         (run_dir / "metadata.json").write_text(
             json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -299,7 +302,7 @@ class ExperimentRunner:
         )
         _write_summary_csv(run_dir / "summary.csv", by_strategy)
         _write_category_csv(run_dir / "category_summary.csv", by_category)
-        write_report(run_dir, metadata, metrics)
+        write_report(run_dir, metadata, metrics, rows)
         return run_dir
 
     def _run_probe(self, run_id, scenario, probe, state, strategy_name, mode, retriever) -> dict:
