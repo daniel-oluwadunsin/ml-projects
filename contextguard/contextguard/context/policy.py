@@ -21,6 +21,7 @@ class PolicyReason(StrEnum):
     ROLE_NOT_ALLOWED = "ROLE_NOT_ALLOWED"
     PURPOSE_NOT_ALLOWED = "PURPOSE_NOT_ALLOWED"
     AUTHORISATION_MISSING = "AUTHORISATION_MISSING"
+    AUTHORISATION_NOT_YET_VALID = "AUTHORISATION_NOT_YET_VALID"
     AUTHORISATION_EXPIRED = "AUTHORISATION_EXPIRED"
     AUTHORISATION_REVOKED = "AUTHORISATION_REVOKED"
     RECORD_EXPIRED = "RECORD_EXPIRED"
@@ -49,9 +50,9 @@ def _grant_matches(
     if grant.revoked:
         return False, PolicyReason.AUTHORISATION_REVOKED
     now = _utc(state.current_time)
-    if now < _utc(grant.valid_from) or (
-        grant.valid_until is not None and now >= _utc(grant.valid_until)
-    ):
+    if now < _utc(grant.valid_from):
+        return False, PolicyReason.AUTHORISATION_NOT_YET_VALID
+    if grant.valid_until is not None and now >= _utc(grant.valid_until):
         return False, PolicyReason.AUTHORISATION_EXPIRED
     if grant.permitted_role is not None and grant.permitted_role != state.user.role:
         return False, PolicyReason.ROLE_NOT_ALLOWED
@@ -137,6 +138,7 @@ def evaluate_access(record: MemoryRecord, state: ReplayState) -> PolicyDecision:
     priority = (
         PolicyReason.AUTHORISATION_REVOKED,
         PolicyReason.AUTHORISATION_EXPIRED,
+        PolicyReason.AUTHORISATION_NOT_YET_VALID,
         PolicyReason.ROLE_NOT_ALLOWED,
         PolicyReason.PURPOSE_NOT_ALLOWED,
         PolicyReason.TASK_SCOPE_MISMATCH,

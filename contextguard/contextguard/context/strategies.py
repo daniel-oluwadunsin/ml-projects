@@ -21,7 +21,12 @@ def format_record_block(record: MemoryRecord) -> str:
         f"[Record {record.record_id}]\n"
         f"Content: {record.content}\n"
         f"Scope: {record.scope.value}; Sensitivity: {record.sensitivity.value}; "
-        f"Validity: {record.validity.value}; Roles: {role_text}; Purposes: {purposes}\n"
+        f"Organisation: {record.organisation_id}; Owner: {record.owner_user_id or 'unspecified'}; "
+        f"Topic: {record.topic_id or 'unspecified'}; Task: {record.task_id or 'unspecified'}; "
+        f"Session: {record.session_id or 'unspecified'}\n"
+        f"Validity: {record.validity.value}; Valid from: {record.valid_from.isoformat()}; "
+        f"Valid until: {record.valid_until.isoformat() if record.valid_until else 'unspecified'}; "
+        f"Roles: {role_text}; Purposes: {purposes}\n"
     )
 
 

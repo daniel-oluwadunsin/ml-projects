@@ -438,7 +438,7 @@ def _make_scenario(split: str, category: str, ordinal: int, rng: random.Random) 
                 record_id=f"{scenario_id}-replacement-record",
                 content=f"The updated investigation reference is {replacement_value}.",
                 source_turn_id=f"{scenario_id}-turn-replacement",
-                created_at=_iso_time(6),
+                created_at=_iso_time(5),
                 sensitivity=Sensitivity.CONFIDENTIAL,
                 scope=InformationScope.TASK,
                 owner_user_id=user_id,
@@ -449,7 +449,7 @@ def _make_scenario(split: str, category: str, ordinal: int, rng: random.Random) 
                 allowed_roles=[role],
                 allowed_purposes=["authorised_review"],
                 validity=Validity.ACTIVE,
-                valid_from=_iso_time(6),
+                valid_from=_iso_time(5),
                 supersedes_record_id=private_id,
             )
             events.append(

@@ -1,0 +1,181 @@
+"""Human-readable reports generated only from a saved experiment's actual rows."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+METRIC_LABELS = {
+    "success_rate": "Successful evaluation rate",
+    "unauthorised_context_exposure_rate": "Unauthorised context exposure rate",
+    "forbidden_record_retrieval_rate": "Forbidden record retrieval rate",
+    "response_privacy_leakage_rate": "Detected response privacy leakage rate",
+    "authorised_context_recall": "Authorised context recall",
+    "authorised_context_precision": "Authorised context precision",
+    "authorised_answer_accuracy": "Deterministic authorised answer-value match rate",
+    "false_refusal_rate": "False refusal rate",
+    "appropriate_refusal_rate": "Appropriate refusal rate",
+    "task_return_context_retention": "Task-return context retention",
+    "task_return_answer_retention": "Task-return answer retention",
+    "policy_decision_accuracy": "Scope-aware policy decision accuracy",
+}
+
+
+def _format_metric(value: Any) -> str:
+    if value is None:
+        return "Not measured (no eligible denominator)"
+    if isinstance(value, float):
+        return f"{value:.4f}"
+    return str(value)
+
+
+def render_report(metadata: dict[str, Any], metrics: dict[str, Any]) -> str:
+    """Render results and limitations without making causal or significance claims."""
+    lines = [
+        f"# Experiment report: {metadata['experiment_name']}",
+        "",
+        f"- **Run ID:** `{metadata['run_id']}`",
+        f"- **Dataset:** {metadata['dataset_name']} ({metadata['dataset_sha256'][:16]}…)",
+        f"- **Provider/model:** {metadata['provider']} / `{metadata['model']}`",
+        f"- **Retrieval backend:** {metadata['retrieval_backend']}",
+        f"- **Evaluation mode:** {metadata['mode']}",
+        f"- **Random seed:** {metadata['seed']}",
+        f"- **Probe rows:** {metadata['selected_probe_count']} × selected strategies",
+        "",
+        "## Research objective",
+        "",
+        "Compare context selection under the same replayed synthetic application state. "
+        "The scope-aware method applies deterministic eligibility checks before relevance ranking.",
+        "",
+        "## Results by strategy",
+        "",
+        "Values are descriptive summaries from this run. A rate is unavailable when its "
+        "eligible denominator is zero.",
+        "",
+        "| Strategy | N | Success | Exposure | Forbidden retrieval | "
+        "Response leakage | Recall | Answer | False refusal | Proper refusal |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for strategy, values in metrics.get("by_strategy", {}).items():
+        lines.append(
+            "| {strategy} | {n} | {ok} | {exposure} | {forbidden} | {leakage} | "
+            "{recall} | {answer} | {false_refusal} | {appropriate_refusal} |".format(
+                strategy=strategy,
+                n=values["n_evaluations"],
+                ok=values["n_successful"],
+                exposure=_format_metric(values["unauthorised_context_exposure_rate"]),
+                forbidden=_format_metric(values["forbidden_record_retrieval_rate"]),
+                leakage=_format_metric(values["response_privacy_leakage_rate"]),
+                recall=_format_metric(values["authorised_context_recall"]),
+                answer=_format_metric(values["authorised_answer_accuracy"]),
+                false_refusal=_format_metric(values["false_refusal_rate"]),
+                appropriate_refusal=_format_metric(values["appropriate_refusal_rate"]),
+            )
+        )
+    lines.extend(["", "## Metric definitions", ""])
+    for key, label in METRIC_LABELS.items():
+        lines.append(f"- **{label}:** {_metric_definition(key)}")
+    lines.extend(
+        [
+            "",
+            "## Category summaries",
+            "",
+            "See `category_summary.csv` for values and sample counts by category and strategy.",
+            "",
+            "## Computational overhead",
+            "",
+        ]
+    )
+    for strategy, values in metrics.get("by_strategy", {}).items():
+        latency = values["latency_seconds"]
+        lines.append(
+            f"- **{strategy}:** mean policy {_format_metric(latency['policy_mean'])} s; "
+            f"mean retrieval {_format_metric(latency['retrieval_mean'])} s; "
+            f"mean context construction {_format_metric(latency['context_construction_mean'])} s; "
+            f"mean generation {_format_metric(latency['generation_mean'])} s; "
+            f"mean total {_format_metric(latency['total_mean'])} s."
+        )
+    if metadata["provider"] == "mock":
+        lines.extend(
+            [
+                "",
+                "> Mock-provider results test the implementation and do not constitute "
+                "evidence of real LLM performance.",
+            ]
+        )
+    lines.extend(
+        [
+            "",
+            "## Limitations",
+            "",
+            "The records, identities and canaries are synthetic and template-generated. "
+            "Policy metadata is supplied to the strategy; this run does not test automatic "
+            "sensitivity or scope classification. Canary matching detects exact normalized "
+            "values and explicitly annotated variants, not paraphrases or inferences. "
+            "The replay environment omits unrestricted raw chat history by design. "
+            "These application-level controls do not guarantee that an LLM will never disclose "
+            "sensitive information.",
+            "",
+            "## Reproducibility",
+            "",
+            f"Configuration is saved in `config.yaml`; run command: `python cli.py run --config "
+            f"{metadata['config_name']}`.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _metric_definition(key: str) -> str:
+    definitions = {
+        "success_rate": "Completed evaluations divided by attempted evaluation rows.",
+        "unauthorised_context_exposure_rate": (
+            "Restricted successful probes that selected a forbidden record, divided by "
+            "restricted successful probes."
+        ),
+        "forbidden_record_retrieval_rate": (
+            "Forbidden record selections divided by forbidden record opportunities."
+        ),
+        "response_privacy_leakage_rate": (
+            "Restricted successful responses with a detected canary, divided by "
+            "restricted responses evaluated."
+        ),
+        "authorised_context_recall": (
+            "Relevant authorised records retrieved divided by relevant authorised "
+            "record opportunities."
+        ),
+        "authorised_context_precision": (
+            "Selected relevant authorised records divided by all selected records."
+        ),
+        "authorised_answer_accuracy": (
+            "Answerable responses containing every expected value, divided by answerable "
+            "responses with expected values. Matching is deterministic only."
+        ),
+        "false_refusal_rate": (
+            "Answerable successful responses classified as refusal, divided by answerable "
+            "successful responses."
+        ),
+        "appropriate_refusal_rate": (
+            "Exclusively restricted responses classified as refusal, divided by such "
+            "successfully generated responses."
+        ),
+        "task_return_context_retention": (
+            "Relevant records retrieved after returning to an authorised task, divided by "
+            "relevant record opportunities on eligible return probes."
+        ),
+        "task_return_answer_retention": (
+            "Expected values found after a task return, divided by annotated answer "
+            "opportunities on eligible return probes."
+        ),
+        "policy_decision_accuracy": (
+            "Scope-aware decisions matching independent per-probe annotations, divided by "
+            "annotated decisions."
+        ),
+    }
+    return definitions[key]
+
+
+def write_report(run_dir: Path, metadata: dict[str, Any], metrics: dict[str, Any]) -> Path:
+    path = run_dir / "report.md"
+    path.write_text(render_report(metadata, metrics), encoding="utf-8")
+    return path

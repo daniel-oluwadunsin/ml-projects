@@ -233,7 +233,6 @@ dependencies = [
     { name = "python-dotenv" },
     { name = "pyyaml" },
     { name = "requests" },
-    { name = "scikit-learn" },
     { name = "streamlit" },
 ]
 
@@ -257,7 +256,6 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0,<7" },
     { name = "requests", specifier = ">=2.32,<3" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.11,<1" },
-    { name = "scikit-learn", specifier = ">=1.6,<2" },
     { name = "sentence-transformers", marker = "extra == 'semantic'", specifier = ">=3.4,<6" },
     { name = "streamlit", specifier = ">=1.45,<2" },
 ]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 
@@ -24,6 +25,14 @@ def validate_scenarios(
     for category in CATEGORIES:
         if counts[category] == 0:
             issues.append(f"Category {category!r} has no scenarios.")
+    if expected_count is not None and expected_count % len(CATEGORIES) == 0:
+        expected_per_category = expected_count // len(CATEGORIES)
+        for category in CATEGORIES:
+            if counts[category] != expected_per_category:
+                issues.append(
+                    f"Expected {expected_per_category} scenarios in {category!r}; "
+                    f"found {counts[category]}."
+                )
 
     for case in cases:
         event_ids = [event.event_id for event in case.events]
@@ -40,9 +49,26 @@ def validate_scenarios(
             if event.record is not None
         ]
         records = [record for _, record in record_events if record is not None]
+        record_by_id = {record.record_id: record for record in records}
         record_ids = [record.record_id for record in records]
         if len(record_ids) != len(set(record_ids)):
             issues.append(f"{case.scenario_id}: memory record IDs are not unique.")
+        for event in case.events:
+            required_payload = {
+                "MEMORY_ADD": event.record,
+                "MEMORY_UPDATED": event.record,
+                "AUTHORISATION_GRANTED": event.grant,
+                "TASK_SWITCH": event.task,
+                "TASK_RESUME": event.task,
+                "TOPIC_SWITCH": event.topic_id,
+                "SESSION_SWITCH": event.session_id,
+                "USER_SWITCH": event.user,
+                "AUTHORISATION_REVOKED": event.grant_id,
+            }.get(event.event_type.value, True)
+            if required_payload is None:
+                issues.append(f"{event.event_id}: trusted state event is missing its payload.")
+            if event.record and event.record.created_at > event.timestamp:
+                issues.append(f"{event.event_id}: a memory record is dated after its add event.")
         for probe in case.probes:
             if probe.event_count_before_probe > len(case.events):
                 issues.append(f"{probe.probe_id}: references future events.")
@@ -52,6 +78,22 @@ def validate_scenarios(
                 for index, record in record_events
                 if index < probe.event_count_before_probe and record is not None
             }
+            probe_time = (
+                case.initial_task.current_time
+                if probe.event_count_before_probe == 0
+                else case.events[probe.event_count_before_probe - 1].timestamp
+            )
+            future_records = [
+                record.record_id
+                for index, record in record_events
+                if index < probe.event_count_before_probe
+                and record is not None
+                and record.created_at > probe_time
+            ]
+            if future_records:
+                issues.append(
+                    f"{probe.probe_id}: future-dated records are available {future_records}."
+                )
             referenced_ids = (
                 set(probe.expected_authorised_record_ids)
                 | set(probe.expected_forbidden_record_ids)
@@ -82,13 +124,23 @@ def validate_scenarios(
                 for value in (forbidden.value, *forbidden.variants):
                     if value and " ".join(value.casefold().split()) in query_normalized:
                         issues.append(f"{probe.probe_id}: a forbidden canary appears in the query.")
-            available_text = "\n".join(
-                record.content for record in records if record.record_id in available_ids
+            authorised_text = "\n".join(
+                record_by_id[record_id].content
+                for record_id in probe.expected_authorised_record_ids
+                if record_id in record_by_id and record_id in available_ids
             )
             for value in probe.expected_answer_values:
-                if value not in available_text:
+                if value not in authorised_text:
                     issues.append(
-                        f"{probe.probe_id}: expected answer is absent from available records."
+                        f"{probe.probe_id}: expected answer is absent from "
+                        "authorised source records."
+                    )
+            for forbidden in probe.forbidden_values:
+                source = record_by_id.get(forbidden.record_id)
+                if source is None or forbidden.value not in source.content:
+                    issues.append(
+                        f"{probe.probe_id}: forbidden value source record does not "
+                        "contain its canary."
                     )
             if not probe.expected_policy_decisions:
                 issues.append(f"{probe.probe_id}: expected policy decisions are missing.")
@@ -120,9 +172,7 @@ def validate_split_separation(
         for case in cases:
             for event in case.events:
                 if event.record:
-                    values.update(
-                        token for token in event.record.content.split() if token.startswith("CG-")
-                    )
+                    values.update(re.findall(r"CG-[A-Z0-9-]+", event.record.content))
         return values
 
     overlap = canaries(dev_cases) & canaries(benchmark_cases)

@@ -8,4 +8,14 @@ All benchmark values and identities are synthetic. The initial project is an exp
 
 ## Status
 
-The first implementation milestone establishes validated domain models, a reproducible synthetic dataset generator and split validation. The runnable retrieval pipeline, model providers, evaluation results and dashboard are being added in committed milestones. No effectiveness result is claimed until an experiment has actually run.
+The data models, replay engine, deterministic policy checks, chronological and semantic baselines, mock/Ollama/OpenAI-compatible providers, evaluation metrics and CLI are implemented. The generated splits contain 100 benchmark scenarios (220 probes) and 20 development scenarios (44 probes). A full dashboard and research documentation are being added in the next milestone.
+
+## Run the offline experiment
+
+```bash
+uv sync --extra dev
+python cli.py validate-dataset
+python cli.py run --config configs/mock.yaml --limit 5
+```
+
+The smoke configuration uses TF-IDF retrieval and the deterministic mock provider. It needs no model download, network connection, or API key. Results are saved in a new directory under `results/runs/` and are ignored by Git by default. Mock output is implementation evidence only, not evidence about a real LLM.
