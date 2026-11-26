@@ -1,0 +1,15 @@
+{
+  "category_counts": {
+    "permission_change": 4,
+    "task_boundary": 4,
+    "task_return": 4,
+    "temporal_validity": 4,
+    "topic_change": 4
+  },
+  "dataset_name": "development",
+  "probe_count": 44,
+  "scenario_count": 20,
+  "seed": 2027,
+  "synthetic_only": true,
+  "version": "1.0"
+}

@@ -3,3 +3,4 @@
 1. [Student Performance Prediction](student-performance-prediction/)
 2. [Language Identification](language-identification/)
 3. [News Article Classification](news-article-classification/)
+4. [ContextGuard: Scope-Aware Context Management and LLM Privacy Evaluation](contextguard/)

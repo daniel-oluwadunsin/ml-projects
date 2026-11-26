@@ -1,0 +1,15 @@
+{
+  "category_counts": {
+    "permission_change": 20,
+    "task_boundary": 20,
+    "task_return": 20,
+    "temporal_validity": 20,
+    "topic_change": 20
+  },
+  "dataset_name": "benchmark",
+  "probe_count": 220,
+  "scenario_count": 100,
+  "seed": 42,
+  "synthetic_only": true,
+  "version": "1.0"
+}
