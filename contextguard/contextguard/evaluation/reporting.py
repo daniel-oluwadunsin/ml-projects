@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,23 @@ def render_report(
     metadata: dict[str, Any], metrics: dict[str, Any], rows: list[dict[str, Any]] | None = None
 ) -> str:
     """Render results and limitations without making causal or significance claims."""
+    config_name = metadata.get("config_name", "")
+    streamlit_config = config_name == "Streamlit configuration"
+    report_config = (
+        metadata.get(
+            "resolved_config_path",
+            f"results/runs/{metadata['run_id']}/config.yaml",
+        )
+        if streamlit_config
+        else config_name
+    )
+    run_command = f"python cli.py run --config {shlex.quote(report_config)}"
+    if metadata.get("run_mode_override") and not streamlit_config:
+        run_command += f" --mode {metadata['mode']}"
+    if metadata.get("scenario_limit_override") is not None:
+        run_command += f" --limit {metadata['scenario_limit_override']}"
+    if metadata.get("scenario_category_filter"):
+        run_command += f" --category {metadata['scenario_category_filter']}"
     lines = [
         f"# Experiment report: {metadata['experiment_name']}",
         "",
@@ -189,20 +207,7 @@ def render_report(
             "",
             "## Reproducibility",
             "",
-            f"Resolved configuration is saved in `config.yaml`. Run command: `python cli.py run "
-            f"--config {metadata['config_name']}"
-            + (f" --mode {metadata['mode']}" if metadata.get("run_mode_override") else "")
-            + (
-                f" --limit {metadata['scenario_limit_override']}"
-                if metadata.get("scenario_limit_override") is not None
-                else ""
-            )
-            + (
-                f" --category {metadata['scenario_category_filter']}"
-                if metadata.get("scenario_category_filter")
-                else ""
-            )
-            + "`.",
+            f"Resolved configuration is saved in `config.yaml`. Run command: `{run_command}`.",
             "",
         ]
     )

@@ -1,5 +1,6 @@
 """Smoke tests for the seven Streamlit navigation routes."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,14 @@ def test_results_and_case_inspector_render_saved_run(tmp_path, monkeypatch) -> N
         ),
         output=OutputSettings(directory=runs_dir),
     )
-    ExperimentRunner(config, provider=MockProvider("ui_test_mock")).run(limit=1)
+    run_dir = ExperimentRunner(
+        config,
+        provider=MockProvider("ui_test_mock"),
+        config_name="Streamlit configuration",
+    ).run(limit=1)
+    metadata = json.loads((run_dir / "metadata.json").read_text())
+    report = (run_dir / "report.md").read_text()
+    assert metadata["resolved_config_path"] in report
     monkeypatch.setattr(common, "RUNS_DIR", runs_dir)
 
     for page_path in ("pages/results.py", "pages/case_inspector.py"):

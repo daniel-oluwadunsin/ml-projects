@@ -225,6 +225,7 @@ class ExperimentRunner:
         dataset_sha = _sha256(dataset_path)
         metadata = {
             "run_id": run_id,
+            "resolved_config_path": str(config_path.resolve()),
             "created_at_utc": datetime.now(UTC).isoformat(),
             "experiment_name": self.config.experiment.name,
             "dataset_name": dataset_path.stem,
