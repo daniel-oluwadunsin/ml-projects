@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from scopemem.evaluation.plot_results import PlotDataError, render_plots
+from scopemem.evaluation.plot_results import PlotDataError, _find_run, render_plots
 
 
 def test_render_plots_rejects_partial_runs_without_opt_in(tmp_path: Path) -> None:
@@ -19,6 +19,60 @@ def test_render_plots_rejects_partial_runs_without_opt_in(tmp_path: Path) -> Non
 
     with pytest.raises(PlotDataError, match="partial"):
         render_plots(run_directory, output_directory=tmp_path / "figures")
+
+
+def test_render_plots_detects_legacy_partial_run_from_dataset_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scopemem.evaluation.plot_results as plotter
+
+    monkeypatch.setattr(plotter, "ROOT", tmp_path)
+    data_directory = tmp_path / "data"
+    data_directory.mkdir()
+    (data_directory / "conversations.jsonl").write_text("{}\n{}\n", encoding="utf-8")
+    run_directory = tmp_path / "legacy-pilot"
+    run_directory.mkdir()
+    (run_directory / "run_metadata.json").write_text(
+        json.dumps(
+            {
+                "status": "complete",
+                "is_mock": False,
+                "conversation_count": 1,
+                "dataset": "conversations.jsonl",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (run_directory / "metrics.json").write_text("{}", encoding="utf-8")
+
+    with pytest.raises(PlotDataError, match="partial"):
+        render_plots(run_directory, output_directory=tmp_path / "figures")
+
+
+def test_run_discovery_skips_partial_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import scopemem.evaluation.plot_results as plotter
+
+    monkeypatch.setattr(plotter, "ROOT", tmp_path)
+    data_directory = tmp_path / "data"
+    data_directory.mkdir()
+    (data_directory / "conversations.jsonl").write_text("{}\n{}\n", encoding="utf-8")
+    runs_directory = tmp_path / "results" / "runs"
+    for name, conversation_count in (("newer-pilot", 1), ("older-full", 2)):
+        run_directory = runs_directory / name
+        run_directory.mkdir(parents=True)
+        (run_directory / "run_metadata.json").write_text(
+            json.dumps(
+                {
+                    "status": "complete",
+                    "is_mock": False,
+                    "conversation_count": conversation_count,
+                    "dataset": "conversations.jsonl",
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    assert _find_run(None) == runs_directory / "older-full"
 
 
 def test_render_plots_creates_metric_files_from_completed_run(tmp_path: Path) -> None:

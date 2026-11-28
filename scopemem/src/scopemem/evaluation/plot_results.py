@@ -34,6 +34,20 @@ def _label(method: str) -> str:
     return METHOD_LABELS.get(method, method.replace("_", " ").title())
 
 
+def _is_partial(metadata: dict[str, Any]) -> bool:
+    if metadata.get("is_partial") is True:
+        return True
+    actual = metadata.get("conversation_count")
+    expected = metadata.get("dataset_conversation_count")
+    if expected is None and isinstance(metadata.get("dataset"), str):
+        dataset_path = ROOT / "data" / metadata["dataset"]
+        if dataset_path.is_file():
+            expected = sum(
+                bool(line.strip()) for line in dataset_path.read_text(encoding="utf-8").splitlines()
+            )
+    return isinstance(actual, int) and isinstance(expected, int) and actual < expected
+
+
 def _axes_style(ax: plt.Axes) -> None:
     ax.set_ylim(0, 1.08)
     ax.set_ylabel("Rate")
@@ -166,7 +180,7 @@ def render_plots(
         )
     if metadata.get("status") != "complete":
         raise PlotDataError("The selected model evaluation has not completed.")
-    if metadata.get("is_partial") and not allow_partial:
+    if _is_partial(metadata) and not allow_partial:
         raise PlotDataError("The selected run is partial. Pass --allow-partial to plot a pilot.")
     summary = json.loads(metrics_path.read_text(encoding="utf-8"))
     methods = list(summary)
@@ -243,7 +257,7 @@ def render_plots(
     return output
 
 
-def _find_run(run_id: str | None) -> Path:
+def _find_run(run_id: str | None, *, allow_partial: bool = False) -> Path:
     runs_root = ROOT / "results" / "runs"
     candidates = (
         [
@@ -259,9 +273,16 @@ def _find_run(run_id: str | None) -> Path:
         metadata_path = candidate / "run_metadata.json"
         if metadata_path.exists():
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-            if metadata.get("status") == "complete" and not metadata.get("is_mock"):
+            if (
+                metadata.get("status") == "complete"
+                and not metadata.get("is_mock")
+                and (allow_partial or not _is_partial(metadata))
+            ):
                 return candidate
-    raise PlotDataError("No matching completed non-mock run was found.")
+    suffix = "completed non-mock run"
+    if not allow_partial:
+        suffix = "completed full non-mock run"
+    raise PlotDataError(f"No matching {suffix} was found.")
 
 
 def main() -> None:
@@ -271,7 +292,7 @@ def main() -> None:
     parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args()
     try:
-        run_directory = _find_run(args.run_id)
+        run_directory = _find_run(args.run_id, allow_partial=args.allow_partial)
         output = render_plots(
             run_directory,
             output_directory=args.output,
