@@ -49,7 +49,10 @@ def memories() -> tuple[list[MessageRecord], TopicMemory, InstructionMemory]:
 
 
 def test_all_four_context_methods_are_available() -> None:
-    assert set(METHOD_LABELS) == {"full_history", "similarity", "topic_aware", "scopemem"}
+    assert {"full_history", "similarity", "topic_aware", "scopemem"}.issubset(METHOD_LABELS)
+    assert {"without_scope", "without_validity", "oracle_state", "oracle_context"}.issubset(
+        METHOD_LABELS
+    )
 
 
 def test_full_history_keeps_all_prior_messages_without_retrieval_budget() -> None:

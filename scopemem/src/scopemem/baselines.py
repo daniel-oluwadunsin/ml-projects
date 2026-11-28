@@ -13,12 +13,25 @@ from scopemem.instruction_memory import InstructionMemory
 from scopemem.models import ApplicabilityContext, InstructionRecord, MessageRecord
 from scopemem.topic_memory import TopicMemory
 
-MethodName = Literal["full_history", "similarity", "topic_aware", "scopemem"]
+MethodName = Literal[
+    "full_history",
+    "similarity",
+    "topic_aware",
+    "scopemem",
+    "without_scope",
+    "without_validity",
+    "oracle_state",
+    "oracle_context",
+]
 METHOD_LABELS: dict[MethodName, str] = {
     "full_history": "Full conversation history",
     "similarity": "Similarity retrieval",
     "topic_aware": "Topic-aware retrieval",
     "scopemem": "ScopeMem",
+    "without_scope": "ScopeMem without scope filtering",
+    "without_validity": "ScopeMem without validity filtering",
+    "oracle_state": "Oracle state",
+    "oracle_context": "Oracle context",
 }
 
 
@@ -46,6 +59,8 @@ def build_context(
     task_id: str | None = None,
     top_k: int = 5,
     max_characters: int = 6000,
+    apply_scope: bool = True,
+    apply_validity: bool = True,
 ) -> ContextBundle:
     if method == "full_history":
         return ContextBundle(
@@ -70,7 +85,7 @@ def build_context(
 
     selected_instructions: list[InstructionRecord] = []
     conflicts: list[list[str]] = []
-    if method == "scopemem":
+    if method in {"scopemem", "without_scope", "without_validity", "oracle_state"}:
         resolution = instruction_memory.resolve(
             ApplicabilityContext(
                 topic_id=topic_id,
@@ -82,7 +97,9 @@ def build_context(
                     topic_memory.tasks[task_id].name if task_id in topic_memory.tasks else ""
                 ),
                 trigger_text=query,
-            )
+            ),
+            apply_scope=apply_scope and method != "without_scope",
+            apply_validity=apply_validity and method != "without_validity",
         )
         selected_instructions = resolution.applicable
         conflicts = resolution.conflicts

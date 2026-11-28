@@ -212,6 +212,7 @@ class EvaluationResult(Record):
     conversation_id: str
     category: str
     request_message_id: str
+    turn_index: int = Field(default=0, ge=0)
     method: str
     provider: str
     model: str

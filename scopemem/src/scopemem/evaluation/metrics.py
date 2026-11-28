@@ -220,7 +220,7 @@ def aggregate_results(
                 known_ids = [
                     item.instruction_id
                     for item in conversation.gold_instruction_catalog
-                    if item.source_turn <= result.request.turn_index
+                    if item.source_turn <= result.turn_index
                 ]
                 expected_invalid = set(annotation.invalid_instruction_ids)
                 for instruction_id in known_ids:
@@ -290,7 +290,7 @@ def aggregate_results(
                     if any(
                         item.overrides_instruction_id == instruction_id
                         and item.scope_type == "task"
-                        and item.source_turn < result.request.turn_index
+                        and item.source_turn < result.turn_index
                         for item in catalog
                     )
                 }

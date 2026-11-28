@@ -38,11 +38,19 @@ class InstructionMemory:
     def supersede(self, instruction_id: str, turn_index: int) -> InstructionRecord:
         return self._set_validity(instruction_id, "superseded", turn_index)
 
-    def resolve(self, context: ApplicabilityContext) -> InstructionResolution:
+    def resolve(
+        self,
+        context: ApplicabilityContext,
+        *,
+        apply_scope: bool = True,
+        apply_validity: bool = True,
+    ) -> InstructionResolution:
         applicable = [
             record
             for record in self.records.values()
-            if record.validity_status == "active" and self._matches(record, context)
+            if (not apply_validity or record.validity_status == "active")
+            and self._conditions_match(record, context)
+            and (not apply_scope or self._scope_matches(record, context))
         ]
         active_overrides = {
             record.overrides_instruction_id
@@ -89,13 +97,19 @@ class InstructionMemory:
 
         return InstructionResolution(applicable=applicable, conflicts=conflicts)
 
-    def _matches(self, instruction: InstructionRecord, context: ApplicabilityContext) -> bool:
+    @staticmethod
+    def _scope_matches(instruction: InstructionRecord, context: ApplicabilityContext) -> bool:
         if instruction.scope_type == "topic":
             if context.topic_id not in instruction.applicable_topic_ids:
                 return False
         elif instruction.scope_type == "task":
             if context.task_id not in instruction.applicable_task_ids:
                 return False
+        return True
+
+    def _conditions_match(
+        self, instruction: InstructionRecord, context: ApplicabilityContext
+    ) -> bool:
         for condition in instruction.conditions:
             if not self._condition_matches(condition, context):
                 return False

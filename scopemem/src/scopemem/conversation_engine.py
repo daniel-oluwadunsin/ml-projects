@@ -14,6 +14,9 @@ from scopemem.prompts import RESPONSE_SYSTEM_PROMPT
 from scopemem.state_analyser import StateAnalyser, StateAnalysisError
 from scopemem.topic_memory import TopicMemory
 
+STATEFUL_METHODS = {"topic_aware", "scopemem", "without_scope", "without_validity"}
+INSTRUCTION_METHODS = {"scopemem", "without_scope", "without_validity"}
+
 
 @dataclass(frozen=True)
 class InteractionResult:
@@ -57,6 +60,10 @@ class ConversationEngine:
         message_id: str | None = None,
         turn_index: int | None = None,
         generate_response: bool = True,
+        append_generated_assistant: bool = True,
+        apply_scope: bool = True,
+        apply_validity: bool = True,
+        context_override: ContextBundle | None = None,
     ) -> InteractionResult:
         text = content.strip()
         if not text:
@@ -75,10 +82,10 @@ class ConversationEngine:
         analysis_time = 0.0
         analysis_tokens: int | None = None
 
-        if method in {"topic_aware", "scopemem"}:
+        if method in STATEFUL_METHODS:
             analyser = StateAnalyser(
                 self.provider,
-                include_instructions=(method == "scopemem"),
+                include_instructions=(method in INSTRUCTION_METHODS),
             )
             try:
                 analysis_started = time.perf_counter()
@@ -104,9 +111,9 @@ class ConversationEngine:
                 assistant = self._store_clarification(
                     analysis.clarification_question or "Could you clarify what you mean?",
                     current_turn,
-                    method,
                 )
-                self.history.append(assistant)
+                if append_generated_assistant:
+                    self._store_message(assistant, method)
                 return InteractionResult(
                     request=request,
                     response=assistant.content,
@@ -134,7 +141,7 @@ class ConversationEngine:
                 )
 
         self._store_message(request, method)
-        context = build_context(
+        context = context_override or build_context(
             method,
             self.history[:-1],
             text,
@@ -144,11 +151,14 @@ class ConversationEngine:
             task_id=self.topic_memory.current_task_id,
             top_k=self.top_k,
             max_characters=self.max_characters,
+            apply_scope=apply_scope,
+            apply_validity=apply_validity,
         )
         if context.clarification_needed:
             response = "Some applicable instructions conflict. Please clarify which one to follow."
-            assistant = self._store_clarification(response, current_turn, method)
-            self.history.append(assistant)
+            assistant = self._store_clarification(response, current_turn)
+            if append_generated_assistant:
+                self._store_message(assistant, method)
             return InteractionResult(
                 request=request,
                 response=response,
@@ -205,7 +215,8 @@ class ConversationEngine:
             topic_id=self.topic_memory.current_topic_id,
             task_id=self.topic_memory.current_task_id,
         )
-        self._store_message(assistant, method)
+        if append_generated_assistant:
+            self._store_message(assistant, method)
         return InteractionResult(
             request=request,
             response=completion.text,
@@ -261,7 +272,7 @@ class ConversationEngine:
         elif analysis.task_id and analysis.task_id != topics.current_task_id:
             raise ValueError("Continuing task ID does not match the active task.")
 
-        if method == "scopemem":
+        if method in INSTRUCTION_METHODS:
             for candidate in analysis.instructions:
                 if candidate.quoted_or_document_text:
                     continue
@@ -323,7 +334,7 @@ class ConversationEngine:
             }
         )
         self.history.append(tagged)
-        if method in {"topic_aware", "scopemem"}:
+        if method in STATEFUL_METHODS:
             self.topic_memory.add_message(tagged)
 
     def append_historical_message(self, message: MessageRecord, method: MethodName) -> None:
@@ -332,10 +343,8 @@ class ConversationEngine:
             raise ValueError("Only fixed assistant messages can be appended as history.")
         self._store_message(message, method)
 
-    def _store_clarification(
-        self, content: str, turn_index: int, method: MethodName
-    ) -> MessageRecord:
-        message = MessageRecord(
+    def _store_clarification(self, content: str, turn_index: int) -> MessageRecord:
+        return MessageRecord(
             message_id=f"turn-{turn_index}-assistant",
             role="assistant",
             content=content,
@@ -343,9 +352,6 @@ class ConversationEngine:
             topic_id=self.topic_memory.current_topic_id,
             task_id=self.topic_memory.current_task_id,
         )
-        if method in {"topic_aware", "scopemem"}:
-            self.topic_memory.add_message(message)
-        return message
 
 
 def _sum_optional(left: int | None, right: int | None) -> int | None:
