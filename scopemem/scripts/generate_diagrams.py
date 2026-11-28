@@ -247,7 +247,14 @@ def evaluation_pipeline() -> None:
     for y in (0.76, 0.57, 0.38, 0.19):
         _arrow(ax, (0.72, y), (0.80, 0.58))
     _arrow(ax, (0.88, 0.49), (0.88, 0.32))
-    _arrow(ax, (0.49, 0.22), (0.80, 0.52), color="#e69b9b", rad=-0.1)
+    gold_path = [(0.49, 0.18), (0.49, 0.05), (0.98, 0.05), (0.98, 0.58)]
+    ax.plot(
+        [point[0] for point in gold_path],
+        [point[1] for point in gold_path],
+        color="#e69b9b",
+        linewidth=1.45,
+    )
+    _arrow(ax, (0.98, 0.58), (0.96, 0.58), color="#e69b9b")
     _save(fig, "evaluation_pipeline")
 
 
