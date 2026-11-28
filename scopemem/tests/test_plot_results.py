@@ -97,16 +97,39 @@ def test_render_plots_creates_metric_files_from_completed_run(tmp_path: Path) ->
         },
     }
     (run_directory / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+    (run_directory / "results.jsonl").write_text(
+        "\n".join(
+            json.dumps(row)
+            for row in (
+                {
+                    "category": "topic_continuation",
+                    "method": "full_history",
+                    "constraints_total": 1,
+                    "constraints_passed": 0,
+                },
+                {
+                    "category": "topic_continuation",
+                    "method": "scopemem",
+                    "constraints_total": 1,
+                    "constraints_passed": 1,
+                },
+            )
+        ),
+        encoding="utf-8",
+    )
 
     output = render_plots(run_directory, output_directory=tmp_path / "figures")
 
     expected = {
-        "instruction_adherence.png",
+        "01_instruction_adherence.png",
+        "02_context_retrieval_f1.png",
+        "03_incorrect_carryover.png",
+        "04_performance_by_scenario.png",
+        "05_response_latency.png",
+        "06_state_analysis_metrics.png",
+        "summary_comparison.png",
         "request_relevance.png",
-        "context_retrieval.png",
-        "state_tracking.png",
         "state_operations.png",
-        "latency_tokens.png",
     }
     assert {path.name for path in output.iterdir()} == expected
     assert all(path.stat().st_size > 0 for path in output.iterdir())

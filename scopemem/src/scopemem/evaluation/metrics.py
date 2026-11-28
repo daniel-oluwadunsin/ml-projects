@@ -402,8 +402,10 @@ def aggregate_results(
 
         retrieval_precision_den = retrieval_tp + retrieval_fp
         retrieval_recall_den = retrieval_tp + retrieval_fn
+        retrieval_f1_den = 2 * retrieval_tp + retrieval_fp + retrieval_fn
         instruction_precision_den = instruction_tp + instruction_fp
         instruction_recall_den = instruction_tp + instruction_fn
+        instruction_f1_den = 2 * instruction_tp + instruction_fp + instruction_fn
         operation_scores = _macro_f1(operation_examples)
         avg_latency = sum(latency_values) / len(latency_values) if latency_values else None
         metrics = {
@@ -417,8 +419,10 @@ def aggregate_results(
             "state_operation_macro_f1": operation_scores,
             "message_retrieval_precision": _rate(retrieval_tp, retrieval_precision_den),
             "message_retrieval_recall": _rate(retrieval_tp, retrieval_recall_den),
+            "message_retrieval_f1": _rate(2 * retrieval_tp, retrieval_f1_den),
             "applicable_instruction_precision": _rate(instruction_tp, instruction_precision_den),
             "applicable_instruction_recall": _rate(instruction_tp, instruction_recall_den),
+            "applicable_instruction_f1": _rate(2 * instruction_tp, instruction_f1_den),
             "inapplicable_instruction_retrieval": _rate(inapplicable_retrieved, inapplicable_total),
             "instruction_adherence": _rate(constraint_turns_passed, constraint_turns_total),
             "individual_constraint_adherence": _rate(constraint_passed, constraint_total),

@@ -12,6 +12,8 @@ from dotenv import load_dotenv
 
 from scopemem.baselines import METHOD_LABELS, MethodName
 from scopemem.conversation_engine import ConversationEngine
+from scopemem.evaluation.metrics import score_response
+from scopemem.evaluation.run_evaluation import load_conversations
 from scopemem.llm import LLMProvider, ProviderError, create_provider, ensure_call_authorized
 from scopemem.models import ApplicabilityContext, MessageRecord
 
@@ -58,6 +60,9 @@ def _reset_conversation() -> None:
     st.session_state.sample_turns = None
     st.session_state.sample_index = 0
     st.session_state.comparison_results = None
+    st.session_state.last_turn_error = None
+    st.session_state.last_turn_context = None
+    st.session_state.last_turn_details = None
 
 
 def _provider_settings() -> dict[str, Any]:
@@ -131,9 +136,25 @@ def _append_turn(text: str, method: MethodName, *, source: str) -> None:
                 }
             )
         st.session_state.last_turn_context = result.context
+        engine = st.session_state.engine
+        current_topic = engine.topic_memory.topics.get(engine.topic_memory.current_topic_id)
+        current_task = engine.topic_memory.tasks.get(engine.topic_memory.current_task_id)
+        resolution = engine.instruction_memory.resolve(_current_applicability(engine))
+        st.session_state.last_turn_details = {
+            "topic": current_topic.name if current_topic else None,
+            "task": current_task.name if current_task else None,
+            "topic_relationship": result.analysis.topic_relationship if result.analysis else None,
+            "task_relationship": result.analysis.task_relationship if result.analysis else None,
+            "latency_seconds": result.latency_seconds,
+            "applicable_instructions": [
+                item.model_dump(mode="json") for item in resolution.applicable
+            ],
+            "retrieved_context": result.context.text if result.context else "",
+        }
     except (ProviderError, ValueError) as exc:
         st.session_state.last_turn_error = str(exc)
         st.session_state.last_turn_context = None
+        st.session_state.last_turn_details = None
 
 
 def _sidebar() -> MethodName:
@@ -214,6 +235,8 @@ def _load_sample() -> None:
     st.session_state.engine = None
     st.session_state.comparison_results = None
     st.session_state.last_turn_error = None
+    st.session_state.last_turn_context = None
+    st.session_state.last_turn_details = None
 
 
 def _conversation_tab(method: MethodName) -> None:
@@ -246,6 +269,25 @@ def _conversation_tab(method: MethodName) -> None:
                 unsafe_allow_html=True,
             )
     _render_transcript()
+    details = st.session_state.get("last_turn_details")
+    if details:
+        with st.expander("Turn state and retrieved context", expanded=False):
+            st.write(f"**Current topic:** {details['topic'] or 'Not identified'}")
+            st.write(f"**Current task:** {details['task'] or 'Not identified'}")
+            st.write(
+                "**Detected event:** "
+                f"topic {details['topic_relationship'] or 'not predicted by this method'}; "
+                f"task {details['task_relationship'] or 'not predicted by this method'}"
+            )
+            st.write(f"**Response latency:** {details['latency_seconds']:.2f} seconds")
+            st.write("**Applicable instructions**")
+            if details["applicable_instructions"]:
+                for instruction in details["applicable_instructions"]:
+                    st.markdown(f"- {instruction['content']} ({instruction['scope_type']})")
+            else:
+                st.caption("No instructions apply to the current request.")
+            st.write("**Retrieved context**")
+            st.code(details["retrieved_context"] or "No prior context was selected.")
 
     if sample_turns is not None:
         index = st.session_state.sample_index
@@ -343,6 +385,20 @@ def _memory_tab() -> None:
         hide_index=True,
         width="stretch",
     )
+    labels = {
+        f"{item.content} · {item.instruction_id}": item.instruction_id for item in instructions
+    }
+    selected_label = st.selectbox("Instruction record", list(labels))
+    selected_instruction = engine.instruction_memory.records[labels[selected_label]]
+    if selected_instruction.validity_status != "active":
+        st.caption(f"This record is {selected_instruction.validity_status}.")
+    elif selected_instruction.instruction_id not in {
+        record.instruction_id
+        for record in engine.instruction_memory.resolve(_current_applicability(engine)).applicable
+    }:
+        st.caption("This instruction is valid but does not apply to the current request.")
+    with st.expander("Structured instruction record", expanded=False):
+        st.json(selected_instruction.model_dump(mode="json"))
 
 
 def _current_applicability(engine: ConversationEngine):
@@ -496,7 +552,8 @@ METRIC_GROUPS = {
     "Context retrieval": {
         "Message precision": "message_retrieval_precision",
         "Message recall": "message_retrieval_recall",
-        "Instruction precision": "applicable_instruction_precision",
+        "Message F1": "message_retrieval_f1",
+        "Instruction F1": "applicable_instruction_f1",
     },
     "State tracking": {
         "Topic accuracy": "topic_identification_accuracy",
@@ -527,6 +584,28 @@ def _flatten_metrics(summary: dict[str, dict[str, Any]], group: str) -> list[dic
         )
         rows.append(row)
     return rows
+
+
+def _scenario_adherence_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[tuple[str, str], dict[str, int]] = {}
+    for row in rows:
+        total = int(row.get("constraints_total", 0))
+        if total <= 0:
+            continue
+        key = (str(row.get("category", "unknown")), str(row.get("method", "unknown")))
+        values = grouped.setdefault(key, {"passed": 0, "turns": 0})
+        values["turns"] += 1
+        if row.get("error") is None and row.get("constraints_passed", 0) == total:
+            values["passed"] += 1
+    return [
+        {
+            "Scenario": category.replace("_", " ").title(),
+            "Method": METHOD_LABELS.get(method, method),
+            "Instruction adherence": f"{counts['passed'] / counts['turns']:.1%}",
+            "Passing turns": f"{counts['passed']} / {counts['turns']}",
+        }
+        for (category, method), counts in sorted(grouped.items())
+    ]
 
 
 def _run_label(folder: Path, metadata: dict[str, Any]) -> str:
@@ -577,6 +656,12 @@ def _evaluation_tab() -> None:
     columns[3].metric("Results", metadata.get("result_rows", "—"))
     group = st.selectbox("Metric group", list(METRIC_GROUPS))
     st.dataframe(_flatten_metrics(summary, group), hide_index=True, width="stretch")
+    st.subheader("Performance by scenario")
+    scenario_rows = _scenario_adherence_rows(_read_result_rows(folder))
+    if scenario_rows:
+        st.dataframe(scenario_rows, hide_index=True, width="stretch")
+    else:
+        st.caption("Scenario-level scores are unavailable for this run.")
     st.caption(f"Run ID: {metadata.get('run_id', folder.name)}")
 
 
@@ -594,12 +679,112 @@ def _read_result_rows(folder: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def _dataset_for_run(metadata: dict[str, Any]) -> dict[str, Any]:
+    dataset_name = metadata.get("dataset")
+    if not isinstance(dataset_name, str):
+        return {}
+    data_directory = (ROOT / "data").resolve()
+    dataset_path = (data_directory / dataset_name).resolve()
+    if not dataset_path.is_relative_to(data_directory) or not dataset_path.is_file():
+        return {}
+    try:
+        return {item.conversation_id: item for item in load_conversations(dataset_path)}
+    except (OSError, ValueError):
+        return {}
+
+
+def _failure_detail(row: dict[str, Any], conversation: Any | None) -> dict[str, Any]:
+    if conversation is None:
+        return {
+            "expected_instructions": [],
+            "selected_instructions": row.get("selected_instruction_ids", []),
+            "failed_constraints": [],
+            "likely_cause": (
+                "The run dataset is unavailable, so annotation details cannot be joined."
+            ),
+        }
+    annotation = next(
+        (
+            item
+            for item in conversation.annotations
+            if item.request_message_id == row.get("request_message_id")
+        ),
+        None,
+    )
+    if annotation is None:
+        return {
+            "expected_instructions": [],
+            "selected_instructions": row.get("selected_instruction_ids", []),
+            "failed_constraints": [],
+            "likely_cause": "The request has no annotation in the run dataset.",
+        }
+
+    catalog = {item.instruction_id: item for item in conversation.gold_instruction_catalog}
+    source_to_gold: dict[str, list[str]] = {}
+    for item in conversation.gold_instruction_catalog:
+        source_to_gold.setdefault(item.source_message_id, []).append(item.instruction_id)
+    source_map = row.get("instruction_source_message_ids", {})
+    selected_ids = []
+    for runtime_id in row.get("selected_instruction_ids", []):
+        if runtime_id in catalog:
+            selected_ids.append(runtime_id)
+            continue
+        source_id = source_map.get(runtime_id)
+        if source_id is None:
+            candidates = [
+                message_id
+                for message_id in source_to_gold
+                if runtime_id.startswith(f"{message_id}-rule-")
+            ]
+            source_id = candidates[0] if len(candidates) == 1 else None
+        candidates = source_to_gold.get(source_id or "", [])
+        if len(candidates) == 1:
+            selected_ids.append(candidates[0])
+
+    expected = [
+        f"{catalog[item_id].content} [{item_id}]"
+        for item_id in annotation.applicable_instruction_ids
+        if item_id in catalog
+    ]
+    selected = [
+        f"{catalog[item_id].content} [{item_id}]" for item_id in selected_ids if item_id in catalog
+    ]
+    response = row.get("response")
+    if response is None:
+        failed = ["No response returned"] if annotation.constraints else []
+    else:
+        scores = score_response(response, annotation.constraints, annotation.expected_answer_terms)
+        failed = [
+            f"{constraint.kind}: {constraint.value}"
+            for constraint, passed in zip(
+                annotation.constraints, scores["constraint_checks"], strict=True
+            )
+            if not passed
+        ]
+    if row.get("error"):
+        likely_cause = (
+            "Observed model error: the request failed before a scored response was produced."
+        )
+    elif set(annotation.applicable_instruction_ids) - set(selected_ids):
+        likely_cause = "Inferred instruction-state or context selection miss."
+    elif failed:
+        likely_cause = "Inferred response-generation or exact-check limitation."
+    else:
+        likely_cause = "No failed instruction constraint was recorded for this response."
+    return {
+        "expected_instructions": expected,
+        "selected_instructions": selected,
+        "failed_constraints": failed,
+        "likely_cause": likely_cause,
+    }
+
+
 def _failure_tab() -> None:
     st.markdown('<div class="scope-kicker">Diagnostics</div>', unsafe_allow_html=True)
     st.title("Failure analysis")
     st.markdown(
-        "Inspect recorded model errors and missed response constraints from completed evaluation "
-        "runs. Partial pilots are hidden by default."
+        "Review recorded model errors and missed constraints. Expected labels are joined only "
+        "after evaluation; likely causes are marked as observed or inferred."
     )
     include_partial = st.checkbox(
         "Include partial runs",
@@ -619,9 +804,30 @@ def _failure_tab() -> None:
     )
     folder, metadata = runs[selection]
     rows = _read_result_rows(folder)
-    errors = [row for row in rows if row.get("error")]
+    methods = sorted({str(row.get("method", "unknown")) for row in rows})
+    categories = sorted({str(row.get("category", "unknown")) for row in rows})
+    selected_methods = st.multiselect(
+        "Methods",
+        methods,
+        default=methods,
+        format_func=lambda method: METHOD_LABELS.get(method, method),
+    )
+    selected_categories = st.multiselect(
+        "Scenarios",
+        categories,
+        default=categories,
+        format_func=lambda item: item.replace("_", " ").title(),
+    )
+    filtered = [
+        row
+        for row in rows
+        if row.get("method") in selected_methods and row.get("category") in selected_categories
+    ]
+    errors = [row for row in filtered if row.get("error")]
     misses = [
-        row for row in rows if row.get("constraints_total", 0) > row.get("constraints_passed", 0)
+        row
+        for row in filtered
+        if row.get("constraints_total", 0) > row.get("constraints_passed", 0)
     ]
     first, second = st.columns(2)
     first.metric("Model errors", len(errors))
@@ -631,10 +837,12 @@ def _failure_tab() -> None:
         st.dataframe(
             [
                 {
-                    "Conversation": row["conversation_id"],
+                    "Scenario": row["category"].replace("_", " ").title(),
                     "Method": METHOD_LABELS.get(row["method"], row["method"]),
                     "Request": row["request_message_id"],
-                    "Error": row["error"],
+                    "Error category": "State metadata returned instead of an answer"
+                    if "state metadata" in str(row.get("error", "")).casefold()
+                    else "Model or provider error",
                 }
                 for row in errors
             ],
@@ -642,48 +850,63 @@ def _failure_tab() -> None:
             width="stretch",
         )
     else:
-        st.caption("No model errors were recorded in this run.")
-    if misses:
-        st.subheader("Responses that missed one or more annotated constraints")
-        st.dataframe(
-            [
-                {
-                    "Category": row["category"],
-                    "Method": METHOD_LABELS.get(row["method"], row["method"]),
-                    "Request": row["request_message_id"],
-                    "Constraints passed": (
-                        f"{row['constraints_passed']} / {row['constraints_total']}"
-                    ),
-                }
-                for row in misses
-            ],
-            hide_index=True,
-            width="stretch",
-        )
-        miss_labels = [
-            " · ".join(
-                (
-                    row["category"].replace("_", " ").title(),
-                    METHOD_LABELS.get(row["method"], row["method"]),
-                    f"{row['constraints_passed']}/{row['constraints_total']} constraints",
-                )
-            )
+        st.caption("No model errors match the selected filters.")
+    if not misses:
+        st.caption("No annotated constraint misses match the selected filters.")
+        st.caption(f"Run ID: {metadata.get('run_id', folder.name)}")
+        return
+
+    st.subheader("Responses with missed constraints")
+    st.dataframe(
+        [
+            {
+                "Scenario": row["category"].replace("_", " ").title(),
+                "Method": METHOD_LABELS.get(row["method"], row["method"]),
+                "Request": row["request_message_id"],
+                "Constraints passed": f"{row['constraints_passed']} / {row['constraints_total']}",
+            }
             for row in misses
-        ]
-        miss_selection = st.selectbox(
-            "Response detail",
-            range(len(miss_labels)),
-            format_func=lambda index: miss_labels[index],
-            key=f"failure_response_{metadata.get('run_id', folder.name)}",
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+    miss_labels = [
+        " · ".join(
+            (
+                row["category"].replace("_", " ").title(),
+                METHOD_LABELS.get(row["method"], row["method"]),
+                f"{row['constraints_passed']}/{row['constraints_total']} constraints",
+            )
         )
-        response = misses[miss_selection].get("response")
-        with st.expander("Recorded response text", expanded=False):
-            if response:
-                st.code(response, language=None)
-            else:
-                st.caption("The model did not return a response for this request.")
-    else:
-        st.caption("No annotated constraint misses were recorded in this run.")
+        for row in misses
+    ]
+    miss_selection = st.selectbox(
+        "Response detail",
+        range(len(miss_labels)),
+        format_func=lambda index: miss_labels[index],
+        key=f"failure_response_{metadata.get('run_id', folder.name)}",
+    )
+    selected_row = misses[miss_selection]
+    dataset = _dataset_for_run(metadata)
+    details = _failure_detail(selected_row, dataset.get(selected_row["conversation_id"]))
+    st.write(f"**Scenario:** {selected_row['category'].replace('_', ' ').title()}")
+    st.write("**Expected instructions**")
+    st.write(
+        "\n".join(f"- {item}" for item in details["expected_instructions"]) or "None annotated"
+    )
+    st.write("**Selected instructions**")
+    st.write("\n".join(f"- {item}" for item in details["selected_instructions"]) or "None selected")
+    st.write("**Failed constraints**")
+    st.write("\n".join(f"- {item}" for item in details["failed_constraints"]) or "None")
+    st.write(f"**Likely cause:** {details['likely_cause']}")
+    if selected_row.get("error"):
+        with st.expander("Recorded model error", expanded=False):
+            st.code(selected_row["error"], language=None)
+    with st.expander("Recorded response text", expanded=False):
+        if selected_row.get("response"):
+            st.code(selected_row["response"], language=None)
+        else:
+            st.caption("The model did not return a response for this request.")
     st.caption(f"Run ID: {metadata.get('run_id', folder.name)}")
 
 
@@ -702,6 +925,7 @@ def main() -> None:
         "comparison_results": None,
         "last_turn_error": None,
         "last_turn_context": None,
+        "last_turn_details": None,
         "confirm_external": False,
     }.items():
         if key not in st.session_state:

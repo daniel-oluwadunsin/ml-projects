@@ -13,7 +13,7 @@ from scopemem.evaluation.run_evaluation import _write_summary, load_conversation
 from scopemem.models import EvaluationResult
 
 ROOT = Path(__file__).resolve().parents[3]
-METRICS_REVISION = "instruction-id-mapping-and-lifecycle-exclusion-v3"
+METRICS_REVISION = "instruction-id-mapping-lifecycle-exclusion-and-f1-v4"
 
 
 class ReaggregationError(ValueError):

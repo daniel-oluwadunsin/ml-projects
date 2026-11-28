@@ -79,8 +79,47 @@ def test_stateful_instruction_metrics_map_runtime_ids_to_gold_source_messages() 
 
         assert metrics["applicable_instruction_precision"]["value"] == 1.0
         assert metrics["applicable_instruction_recall"]["value"] == 1.0
+        assert metrics["applicable_instruction_f1"]["value"] == 1.0
         assert metrics["instruction_scope_accuracy"]["value"] == 1.0
         assert metrics["instruction_validity_accuracy"]["value"] == 1.0
+
+
+def test_message_retrieval_f1_uses_combined_false_positive_and_false_negative_count() -> None:
+    conversation = ConversationRecord(
+        conversation_id="retrieval-f1",
+        category="topic_continuation",
+        title="Retrieval F1",
+        messages=[
+            MessageRecord(message_id="m1", role="user", content="Relevant", turn_index=1),
+            MessageRecord(message_id="m2", role="user", content="Irrelevant", turn_index=2),
+            MessageRecord(message_id="m3", role="user", content="Also relevant", turn_index=3),
+        ],
+        annotations=[
+            EvaluationAnnotation(
+                request_message_id="m3",
+                relevant_message_ids=["m1", "m2"],
+            )
+        ],
+    )
+    result = EvaluationResult(
+        run_id="test",
+        conversation_id=conversation.conversation_id,
+        category=conversation.category,
+        request_message_id="m3",
+        turn_index=3,
+        method="similarity",
+        provider="test",
+        model="stub",
+        selected_message_ids=["m1", "m3"],
+    )
+
+    metrics = aggregate_results([result], [conversation])["similarity"]
+
+    assert metrics["message_retrieval_f1"] == {
+        "numerator": 2,
+        "denominator": 4,
+        "value": 0.5,
+    }
 
 
 def test_stateful_revocation_metric_does_not_ignore_runtime_instruction_ids() -> None:

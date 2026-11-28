@@ -70,3 +70,42 @@ def test_partial_and_mock_runs_are_not_shown_by_default(tmp_path: Path, monkeypa
         40,
         1,
     ]
+
+
+def test_scenario_adherence_counts_only_annotated_response_turns() -> None:
+    from scopemem.ui import _scenario_adherence_rows
+
+    rows = _scenario_adherence_rows(
+        [
+            {
+                "category": "topic_continuation",
+                "method": "full_history",
+                "constraints_total": 1,
+                "constraints_passed": 1,
+                "error": None,
+            },
+            {
+                "category": "topic_continuation",
+                "method": "full_history",
+                "constraints_total": 2,
+                "constraints_passed": 1,
+                "error": None,
+            },
+            {
+                "category": "topic_continuation",
+                "method": "full_history",
+                "constraints_total": 0,
+                "constraints_passed": 0,
+                "error": None,
+            },
+        ]
+    )
+
+    assert rows == [
+        {
+            "Scenario": "Topic Continuation",
+            "Method": "Full conversation history",
+            "Instruction adherence": "50.0%",
+            "Passing turns": "1 / 2",
+        }
+    ]
