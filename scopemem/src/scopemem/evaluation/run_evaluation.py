@@ -269,6 +269,8 @@ def run_evaluation(
     output_root = ROOT / "results" / ("mock" if is_mock else "runs") / run_id
     output_root.mkdir(parents=True, exist_ok=False)
     source_path = dataset_path or ROOT / "data" / "conversations.jsonl"
+    with source_path.open(encoding="utf-8") as source:
+        dataset_conversation_count = sum(bool(line.strip()) for line in source)
     metadata = {
         "run_id": run_id,
         "created_at_utc": datetime.now(UTC).isoformat(),
@@ -279,6 +281,8 @@ def run_evaluation(
         "dataset": source_path.name,
         "dataset_sha256": hashlib.sha256(source_path.read_bytes()).hexdigest(),
         "conversation_count": len(conversations),
+        "dataset_conversation_count": dataset_conversation_count,
+        "is_partial": len(conversations) < dataset_conversation_count,
         "methods": methods,
         "top_k": top_k,
         "max_characters": max_characters,
