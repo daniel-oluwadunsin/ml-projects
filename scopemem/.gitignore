@@ -1,0 +1,17 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.streamlit/secrets.toml
+results/runs/*
+!results/runs/.gitkeep
+results/mock/*
+!results/mock/.gitkeep
+screenshots/*.tmp.png
+*.log
+.DS_Store
