@@ -30,7 +30,7 @@ uv run python -m scopemem.evaluation.run_evaluation --provider ollama --model qw
 uv run python -m scopemem.evaluation.plot_results
 ```
 
-The full run evaluates 40 held-out synthetic conversations with full history, similarity retrieval, topic-aware retrieval, and ScopeMem. It makes approximately 1,360 local model requests and can take a while on a small model. Run a smaller pilot with `--limit 1`; pilot results remain marked partial and are not selected for the final result charts. Evaluation output files are local and ignored by Git. The committed [measured summary](results/summary.json) and [run record](results/summary_metadata.json) contain compact reproducibility data without conversation outputs.
+The full run evaluates 40 held-out synthetic conversations with full history, similarity retrieval, topic-aware retrieval, and ScopeMem. It makes approximately 1,360 local model requests and can take a while on a small model. Run a smaller pilot with `--limit 1`; pilot results remain marked partial, are hidden in the app by default, and are excluded from final charts unless explicitly requested. Evaluation output files are local and ignored by Git. The committed [measured summary](results/summary.json) and [run record](results/summary_metadata.json) contain compact reproducibility data without conversation outputs.
 
 ## Workspace
 

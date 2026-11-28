@@ -6,7 +6,7 @@
 2. In **Conversation**, choose the optional scholarship sample only if you want a short guided interaction. Or start with a fresh conversation and set `qwen3:0.6b` as the local Ollama model.
 3. Submit a request that establishes a constraint, then ask a follow-up on another topic and return to the first topic. Open **Memory inspector** to examine the topic, task, and instruction records and their applicability.
 4. Open **Method comparison** to replay the same prefix using another retrieval strategy. Each method receives the same earlier transcript and latest user request, while generated responses do not become future evaluation input.
-5. Use **Evaluation dashboard** and **Failure analysis** to review completed runs, eligible metric counts, and recorded model errors. Results are not preloaded; the charts in `presentation/figures/` come from the measured run named in `results/summary_metadata.json`.
+5. Use **Evaluation dashboard** and **Failure analysis** to review completed runs, eligible metric counts, and recorded model errors. Results are not preloaded, and partial pilots are hidden unless you opt in. The charts in `presentation/figures/` come from the measured run named in `results/summary_metadata.json`.
 
 ## Figures
 
