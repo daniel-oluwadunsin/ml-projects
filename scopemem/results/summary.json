@@ -1,0 +1,412 @@
+{
+  "full_history": {
+    "rows": 280,
+    "response_evaluations": 200,
+    "successful_response_evaluations": 200,
+    "topic_identification_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "task_identification_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "instruction_scope_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "instruction_validity_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "state_operation_macro_f1": {
+      "value": null,
+      "labels": []
+    },
+    "message_retrieval_precision": {
+      "numerator": 180,
+      "denominator": 1680,
+      "value": 0.10714285714285714
+    },
+    "message_retrieval_recall": {
+      "numerator": 180,
+      "denominator": 420,
+      "value": 0.42857142857142855
+    },
+    "applicable_instruction_precision": {
+      "numerator": 200,
+      "denominator": 360,
+      "value": 0.5555555555555556
+    },
+    "applicable_instruction_recall": {
+      "numerator": 200,
+      "denominator": 200,
+      "value": 1.0
+    },
+    "inapplicable_instruction_retrieval": {
+      "numerator": 160,
+      "denominator": 160,
+      "value": 1.0
+    },
+    "instruction_adherence": {
+      "numerator": 84,
+      "denominator": 130,
+      "value": 0.6461538461538462
+    },
+    "individual_constraint_adherence": {
+      "numerator": 84,
+      "denominator": 130,
+      "value": 0.6461538461538462
+    },
+    "request_relevance": {
+      "numerator": 181,
+      "denominator": 200,
+      "value": 0.905
+    },
+    "incorrect_instruction_carryover": {
+      "numerator": 6,
+      "denominator": 40,
+      "value": 0.15
+    },
+    "temporary_override_accuracy": {
+      "numerator": 0,
+      "denominator": 10,
+      "value": 0.0
+    },
+    "restoration_accuracy": {
+      "numerator": 0,
+      "denominator": 10,
+      "value": 0.0
+    },
+    "permanent_revision_accuracy": {
+      "numerator": 0,
+      "denominator": 25,
+      "value": 0.0
+    },
+    "revocation_accuracy": {
+      "numerator": 0,
+      "denominator": 25,
+      "value": 0.0
+    },
+    "mean_latency_seconds": 2.760816498085686,
+    "mean_token_count": 668.385
+  },
+  "similarity": {
+    "rows": 280,
+    "response_evaluations": 200,
+    "successful_response_evaluations": 200,
+    "topic_identification_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "task_identification_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "instruction_scope_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "instruction_validity_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "state_operation_macro_f1": {
+      "value": null,
+      "labels": []
+    },
+    "message_retrieval_precision": {
+      "numerator": 143,
+      "denominator": 711,
+      "value": 0.2011251758087201
+    },
+    "message_retrieval_recall": {
+      "numerator": 143,
+      "denominator": 420,
+      "value": 0.3404761904761905
+    },
+    "applicable_instruction_precision": {
+      "numerator": 176,
+      "denominator": 267,
+      "value": 0.6591760299625468
+    },
+    "applicable_instruction_recall": {
+      "numerator": 176,
+      "denominator": 200,
+      "value": 0.88
+    },
+    "inapplicable_instruction_retrieval": {
+      "numerator": 91,
+      "denominator": 160,
+      "value": 0.56875
+    },
+    "instruction_adherence": {
+      "numerator": 84,
+      "denominator": 130,
+      "value": 0.6461538461538462
+    },
+    "individual_constraint_adherence": {
+      "numerator": 84,
+      "denominator": 130,
+      "value": 0.6461538461538462
+    },
+    "request_relevance": {
+      "numerator": 187,
+      "denominator": 200,
+      "value": 0.935
+    },
+    "incorrect_instruction_carryover": {
+      "numerator": 3,
+      "denominator": 40,
+      "value": 0.075
+    },
+    "temporary_override_accuracy": {
+      "numerator": 0,
+      "denominator": 10,
+      "value": 0.0
+    },
+    "restoration_accuracy": {
+      "numerator": 1,
+      "denominator": 10,
+      "value": 0.1
+    },
+    "permanent_revision_accuracy": {
+      "numerator": 0,
+      "denominator": 25,
+      "value": 0.0
+    },
+    "revocation_accuracy": {
+      "numerator": 10,
+      "denominator": 25,
+      "value": 0.4
+    },
+    "mean_latency_seconds": 2.4949814013463247,
+    "mean_token_count": 537.795
+  },
+  "topic_aware": {
+    "rows": 280,
+    "response_evaluations": 200,
+    "successful_response_evaluations": 200,
+    "topic_identification_accuracy": {
+      "numerator": 15,
+      "denominator": 280,
+      "value": 0.05357142857142857
+    },
+    "task_identification_accuracy": {
+      "numerator": 2,
+      "denominator": 280,
+      "value": 0.007142857142857143
+    },
+    "instruction_scope_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "instruction_validity_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "value": null
+    },
+    "state_operation_macro_f1": {
+      "value": null,
+      "labels": []
+    },
+    "message_retrieval_precision": {
+      "numerator": 352,
+      "denominator": 779,
+      "value": 0.45186136071887034
+    },
+    "message_retrieval_recall": {
+      "numerator": 352,
+      "denominator": 420,
+      "value": 0.8380952380952381
+    },
+    "applicable_instruction_precision": {
+      "numerator": 150,
+      "denominator": 217,
+      "value": 0.6912442396313364
+    },
+    "applicable_instruction_recall": {
+      "numerator": 150,
+      "denominator": 200,
+      "value": 0.75
+    },
+    "inapplicable_instruction_retrieval": {
+      "numerator": 67,
+      "denominator": 160,
+      "value": 0.41875
+    },
+    "instruction_adherence": {
+      "numerator": 76,
+      "denominator": 130,
+      "value": 0.5846153846153846
+    },
+    "individual_constraint_adherence": {
+      "numerator": 76,
+      "denominator": 130,
+      "value": 0.5846153846153846
+    },
+    "request_relevance": {
+      "numerator": 180,
+      "denominator": 200,
+      "value": 0.9
+    },
+    "incorrect_instruction_carryover": {
+      "numerator": 7,
+      "denominator": 40,
+      "value": 0.175
+    },
+    "temporary_override_accuracy": {
+      "numerator": 0,
+      "denominator": 10,
+      "value": 0.0
+    },
+    "restoration_accuracy": {
+      "numerator": 0,
+      "denominator": 10,
+      "value": 0.0
+    },
+    "permanent_revision_accuracy": {
+      "numerator": 3,
+      "denominator": 25,
+      "value": 0.12
+    },
+    "revocation_accuracy": {
+      "numerator": 16,
+      "denominator": 25,
+      "value": 0.64
+    },
+    "mean_latency_seconds": 5.428723722596403,
+    "mean_token_count": 881.0821428571429
+  },
+  "scopemem": {
+    "rows": 280,
+    "response_evaluations": 200,
+    "successful_response_evaluations": 196,
+    "topic_identification_accuracy": {
+      "numerator": 21,
+      "denominator": 280,
+      "value": 0.075
+    },
+    "task_identification_accuracy": {
+      "numerator": 3,
+      "denominator": 280,
+      "value": 0.010714285714285714
+    },
+    "instruction_scope_accuracy": {
+      "numerator": 4,
+      "denominator": 60,
+      "value": 0.06666666666666667
+    },
+    "instruction_validity_accuracy": {
+      "numerator": 116,
+      "denominator": 360,
+      "value": 0.32222222222222224
+    },
+    "state_operation_macro_f1": {
+      "value": 0.10303030303030306,
+      "labels": {
+        "create": {
+          "precision": 0.6538461538461539,
+          "recall": 0.425,
+          "f1": 0.5151515151515152
+        },
+        "create_instruction": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "revise": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "revoke": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "temporary_override": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "message_retrieval_precision": {
+      "numerator": 347,
+      "denominator": 775,
+      "value": 0.447741935483871
+    },
+    "message_retrieval_recall": {
+      "numerator": 347,
+      "denominator": 420,
+      "value": 0.8261904761904761
+    },
+    "applicable_instruction_precision": {
+      "numerator": 71,
+      "denominator": 120,
+      "value": 0.5916666666666667
+    },
+    "applicable_instruction_recall": {
+      "numerator": 71,
+      "denominator": 200,
+      "value": 0.355
+    },
+    "inapplicable_instruction_retrieval": {
+      "numerator": 49,
+      "denominator": 160,
+      "value": 0.30625
+    },
+    "instruction_adherence": {
+      "numerator": 68,
+      "denominator": 130,
+      "value": 0.5230769230769231
+    },
+    "individual_constraint_adherence": {
+      "numerator": 68,
+      "denominator": 130,
+      "value": 0.5230769230769231
+    },
+    "request_relevance": {
+      "numerator": 167,
+      "denominator": 200,
+      "value": 0.835
+    },
+    "incorrect_instruction_carryover": {
+      "numerator": 6,
+      "denominator": 38,
+      "value": 0.15789473684210525
+    },
+    "temporary_override_accuracy": {
+      "numerator": 0,
+      "denominator": 10,
+      "value": 0.0
+    },
+    "restoration_accuracy": {
+      "numerator": 0,
+      "denominator": 10,
+      "value": 0.0
+    },
+    "permanent_revision_accuracy": {
+      "numerator": 0,
+      "denominator": 25,
+      "value": 0.0
+    },
+    "revocation_accuracy": {
+      "numerator": 15,
+      "denominator": 25,
+      "value": 0.6
+    },
+    "mean_latency_seconds": 5.574630923096382,
+    "mean_token_count": 927.2821428571428
+  }
+}

@@ -234,7 +234,7 @@ def _write_summary(summary_path: Path, summary: dict[str, dict]) -> None:
                 fields.append(name)
     fields = list(dict.fromkeys(fields))
     with summary_path.open("w", newline="", encoding="utf-8") as target:
-        writer = csv.DictWriter(target, fieldnames=fields)
+        writer = csv.DictWriter(target, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         for method, metrics in summary.items():
             row: dict[str, object] = {
@@ -390,6 +390,12 @@ def run_evaluation(
                             response=interaction.response,
                             selected_message_ids=context.message_ids if context else [],
                             selected_instruction_ids=context.instruction_ids if context else [],
+                            instruction_source_message_ids={
+                                instruction_id: instruction.source_message_id
+                                for instruction_id, instruction in (
+                                    engine.instruction_memory.records.items()
+                                )
+                            },
                             predicted_topic_id=predicted_topic,
                             predicted_task_id=predicted_task,
                             predicted_operations=(

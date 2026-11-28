@@ -100,14 +100,73 @@ def _instruction_predictions(
     result: EvaluationResult,
     conversation: ConversationRecord,
 ) -> set[str]:
-    if result.method == "scopemem":
-        return set(result.selected_instruction_ids)
+    stateful_methods = {
+        "scopemem",
+        "without_scope",
+        "without_validity",
+        "oracle_state",
+        "oracle_context",
+    }
+    if result.method in stateful_methods:
+        remapped = _runtime_instruction_predictions(
+            result.selected_instruction_ids,
+            result.instruction_source_message_ids,
+            conversation,
+        )
+        return set(remapped.values())
     selected_messages = set(result.selected_message_ids)
     selected_messages.add(result.request_message_id)
     return {
         instruction.instruction_id
         for instruction in conversation.gold_instruction_catalog
         if instruction.source_message_id in selected_messages
+    }
+
+
+def _runtime_instruction_predictions(
+    runtime_ids: list[str] | set[str],
+    source_message_ids: dict[str, str],
+    conversation: ConversationRecord,
+) -> dict[str, str]:
+    """Map model-created record IDs back to scorer-only gold IDs by source message."""
+    predicted_ids = set(runtime_ids)
+    gold_ids = {item.instruction_id for item in conversation.gold_instruction_catalog}
+    gold_by_source: dict[str, list[str]] = defaultdict(list)
+    for item in conversation.gold_instruction_catalog:
+        gold_by_source[item.source_message_id].append(item.instruction_id)
+
+    source_by_runtime = dict(source_message_ids)
+    for runtime_id in predicted_ids:
+        if runtime_id in gold_ids or runtime_id in source_by_runtime:
+            continue
+        matches = [
+            source_id for source_id in gold_by_source if runtime_id.startswith(f"{source_id}-rule-")
+        ]
+        if len(matches) == 1:
+            source_by_runtime[runtime_id] = matches[0]
+
+    mapped: dict[str, str] = {}
+    for runtime_id in predicted_ids:
+        if runtime_id in gold_ids:
+            mapped[runtime_id] = runtime_id
+            continue
+        source_id = source_by_runtime.get(runtime_id)
+        gold_candidates = gold_by_source.get(source_id or "", [])
+        if len(gold_candidates) == 1:
+            mapped[runtime_id] = gold_candidates[0]
+    return mapped
+
+
+def _state_type_predictions(
+    values: dict[str, Any],
+    source_message_ids: dict[str, str],
+    conversation: ConversationRecord,
+) -> dict[str, Any]:
+    mapped = _runtime_instruction_predictions(set(values), source_message_ids, conversation)
+    return {
+        gold_id: values[runtime_id]
+        for runtime_id in values
+        if (gold_id := mapped.get(runtime_id)) is not None
     }
 
 
@@ -185,6 +244,16 @@ def aggregate_results(
                 retrieval_fn += len(gold_messages - selected_messages)
 
             predicted_instructions = _instruction_predictions(result, conversation)
+            predicted_scope_types = _state_type_predictions(
+                result.predicted_scope_types,
+                result.instruction_source_message_ids,
+                conversation,
+            )
+            predicted_validity = _state_type_predictions(
+                result.predicted_validity,
+                result.instruction_source_message_ids,
+                conversation,
+            )
             gold_instructions = set(annotation.applicable_instruction_ids)
             instruction_tp += len(predicted_instructions & gold_instructions)
             instruction_fp += len(predicted_instructions - gold_instructions)
@@ -215,7 +284,7 @@ def aggregate_results(
                 for item in created_now:
                     scope_d += 1
                     scope_correct += (
-                        result.predicted_scope_types.get(item.instruction_id) == item.scope_type
+                        predicted_scope_types.get(item.instruction_id) == item.scope_type
                     )
                 known_ids = [
                     item.instruction_id
@@ -230,9 +299,7 @@ def aggregate_results(
                         if instruction_id in expected_invalid
                         else "active"
                     )
-                    validity_correct += (
-                        result.predicted_validity.get(instruction_id) == expected_status
-                    )
+                    validity_correct += predicted_validity.get(instruction_id) == expected_status
 
             if annotation.evaluate_response:
                 response_denominator += 1
@@ -283,7 +350,13 @@ def aggregate_results(
                 }
                 if override_ids:
                     override_d += 1
-                    override_correct += bool(override_ids & predicted)
+                    override_sources = {
+                        by_id[instruction_id].overrides_instruction_id
+                        for instruction_id in override_ids
+                    }
+                    override_correct += override_ids.issubset(predicted) and not bool(
+                        override_sources & predicted
+                    )
                 restored_ids = {
                     instruction_id
                     for instruction_id in annotation.applicable_instruction_ids
@@ -296,7 +369,16 @@ def aggregate_results(
                 }
                 if restored_ids:
                     restore_d += 1
-                    restore_correct += restored_ids.issubset(predicted)
+                    expired_task_overrides = {
+                        item.instruction_id
+                        for item in catalog
+                        if item.overrides_instruction_id in restored_ids
+                        and item.scope_type == "task"
+                        and item.source_turn < result.turn_index
+                    }
+                    restore_correct += restored_ids.issubset(predicted) and not bool(
+                        expired_task_overrides & predicted
+                    )
             revised_ids = {
                 item.instruction_id
                 for item in catalog

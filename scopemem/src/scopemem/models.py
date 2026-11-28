@@ -219,6 +219,7 @@ class EvaluationResult(Record):
     response: str | None = None
     selected_message_ids: list[str] = Field(default_factory=list)
     selected_instruction_ids: list[str] = Field(default_factory=list)
+    instruction_source_message_ids: dict[str, str] = Field(default_factory=dict)
     predicted_topic_id: str | None = None
     predicted_task_id: str | None = None
     predicted_operations: list[str] = Field(default_factory=list)
