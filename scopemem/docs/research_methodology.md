@@ -31,15 +31,19 @@ Normal methods never receive gold topic IDs, task IDs, instruction IDs, or expec
 - **Instruction scope accuracy:** exact scope-type agreement for newly predicted instruction records.
 - **State-operation macro-F1:** create, preserve, temporary override, revise, and revoke labels scored across annotated turns.
 - **Validity accuracy:** predicted active/superseded/revoked/expired status for records known by that turn.
-- **Message retrieval precision/recall/F1:** selected message IDs compared with relevant historical message IDs.
-- **Instruction retrieval precision/recall:** selected applicable instruction IDs compared with the turn’s gold applicable set. For baselines, a rule is considered visible only if its source message is in the selected context or current request.
+- **Message retrieval precision/recall/F1:** selected historical message IDs compared with relevant historical message IDs. The F1 denominator is `2TP + FP + FN`; the current request itself is never counted as a retrieved historical message.
+- **Instruction retrieval precision/recall/F1:** selected applicable instruction IDs compared with the turn’s gold applicable set. For baselines, a rule is considered visible only if its source message is in the selected context or current request. Runtime instruction IDs are mapped to gold source-message IDs only inside the scorer; gold identifiers are not passed to the model.
 - **Instruction adherence:** share of response turns passing every annotated objective constraint. Individual constraint results are also reported.
 - **Request relevance:** exact presence of all annotated answer terms; this is a limited string check, not semantic judging.
 - **Incorrect instruction carryover:** only counted when an inapplicable rule conflicts with an explicit current output constraint, the response passes the old rule, and it fails the current one. Incidental matching without a conflict is not counted.
-- **Override, restoration, revision, and revocation accuracy:** whether the correct rule is selected and invalid rules excluded at applicable turns.
+- **Override, restoration, revision, and revocation accuracy:** whether the expected rule version is selected and competing or invalid versions are excluded at applicable turns. Merely retrieving the expected rule does not count as success when a conflicting version is also selected.
 - **Latency, token usage, context size:** reported when the provider exposes the measurement.
 
 Every rate keeps its numerator and eligible denominator. A zero eligible denominator is N/A, not zero.
+
+## Run-specific measurement notes
+
+The completed run used Ollama `qwen3:0.6b` on all 40 evaluation conversations (280 user turns per method). Response-level relevance and constraint checks apply to 200 annotated target requests per method. Four ScopeMem requests were rejected by the output guard after state metadata appeared where an answer was expected. The scorer was reaggregated after correcting runtime-to-gold instruction mapping, lifecycle exclusion, and retrieval F1; no model calls were repeated. The run record identifies the metrics revision and hashes for the dataset and raw result rows.
 
 ## Integrity and limits
 
