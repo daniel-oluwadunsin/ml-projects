@@ -19,8 +19,8 @@
   "estimated_model_requests": 1360,
   "result_rows": 1120,
   "result_rows_sha256": "870d2bcfecd416276da5dc4120f7c985993bec55def02576c35cc9c675fda0c4",
-  "metrics_revision": "instruction-id-mapping-and-lifecycle-exclusion-v3",
-  "metrics_recomputed_at_utc": "2026-11-28T12:00:19.435998+00:00",
+  "metrics_revision": "instruction-id-mapping-lifecycle-exclusion-and-f1-v4",
+  "metrics_recomputed_at_utc": "2026-11-28T12:19:33.560547+00:00",
   "response_evaluations": {
     "full_history": 200,
     "similarity": 200,
