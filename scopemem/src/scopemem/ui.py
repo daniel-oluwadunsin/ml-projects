@@ -635,13 +635,34 @@ def _failure_tab() -> None:
                     "Constraints passed": (
                         f"{row['constraints_passed']} / {row['constraints_total']}"
                     ),
-                    "Response": row.get("response") or "No response",
                 }
                 for row in misses
             ],
             hide_index=True,
             width="stretch",
         )
+        miss_labels = [
+            " · ".join(
+                (
+                    row["category"].replace("_", " ").title(),
+                    METHOD_LABELS.get(row["method"], row["method"]),
+                    f"{row['constraints_passed']}/{row['constraints_total']} constraints",
+                )
+            )
+            for row in misses
+        ]
+        miss_selection = st.selectbox(
+            "Response detail",
+            range(len(miss_labels)),
+            format_func=lambda index: miss_labels[index],
+            key=f"failure_response_{metadata.get('run_id', folder.name)}",
+        )
+        response = misses[miss_selection].get("response")
+        with st.expander("Recorded response text", expanded=False):
+            if response:
+                st.code(response, language=None)
+            else:
+                st.caption("The model did not return a response for this request.")
     else:
         st.caption("No annotated constraint misses were recorded in this run.")
     st.caption(f"Run ID: {metadata.get('run_id', folder.name)}")
