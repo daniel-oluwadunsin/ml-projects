@@ -458,7 +458,7 @@ def _comparison_tab(method: MethodName) -> None:
                 st.write(comparisons[selected_method])
 
 
-def _available_runs() -> list[tuple[Path, dict[str, Any]]]:
+def _available_runs(*, include_partial: bool = False) -> list[tuple[Path, dict[str, Any]]]:
     available: list[tuple[Path, dict[str, Any]]] = []
     if not RUNS_DIR.exists():
         return available
@@ -470,6 +470,11 @@ def _available_runs() -> list[tuple[Path, dict[str, Any]]]:
         try:
             metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
             if metadata.get("is_mock") or metadata.get("status") != "complete":
+                continue
+            count = metadata.get("conversation_count", 0)
+            total = metadata.get("dataset_conversation_count", 40)
+            is_partial = metadata.get("is_partial", False) or count < total
+            if is_partial and not include_partial:
                 continue
             available.append((folder, metadata))
         except (OSError, json.JSONDecodeError):
@@ -527,7 +532,7 @@ def _flatten_metrics(summary: dict[str, dict[str, Any]], group: str) -> list[dic
 def _run_label(folder: Path, metadata: dict[str, Any]) -> str:
     count = metadata.get("conversation_count", 0)
     total = metadata.get("dataset_conversation_count", 40)
-    partial = metadata.get("is_partial", count < total)
+    partial = metadata.get("is_partial", False) or count < total
     prefix = "Partial · " if partial else ""
     created = metadata.get("created_at_utc", folder.name)
     model = metadata.get("model", "unknown model")
@@ -538,13 +543,22 @@ def _evaluation_tab() -> None:
     st.markdown('<div class="scope-kicker">Research</div>', unsafe_allow_html=True)
     st.title("Evaluation dashboard")
     st.markdown(
-        "Completed local or explicitly authorized model runs appear here. Synthetic evaluation "
-        "conversations are not independent human judgments."
+        "Completed local or explicitly authorized model runs appear here. Partial pilots are "
+        "hidden by default. Synthetic conversations are not independent human judgments."
     )
-    runs = _available_runs()
+    include_partial = st.checkbox(
+        "Include partial runs",
+        help="Show completed pilot runs that used only part of the evaluation dataset.",
+        key="evaluation_include_partial",
+    )
+    runs = _available_runs(include_partial=include_partial)
     if not runs:
-        st.info("No completed model evaluation is available.")
-        st.code("uv run python -m scopemem.evaluation.run_evaluation", language="bash")
+        st.info("No completed full evaluation is available.")
+        st.code(
+            "uv run python -m scopemem.evaluation.run_evaluation "
+            "--provider ollama --model qwen3:0.6b",
+            language="bash",
+        )
         return
     labels = [_run_label(folder, metadata) for folder, metadata in runs]
     selection = st.selectbox(
@@ -585,11 +599,16 @@ def _failure_tab() -> None:
     st.title("Failure analysis")
     st.markdown(
         "Inspect recorded model errors and missed response constraints from completed evaluation "
-        "runs. No examples are generated to fill empty categories."
+        "runs. Partial pilots are hidden by default."
     )
-    runs = _available_runs()
+    include_partial = st.checkbox(
+        "Include partial runs",
+        help="Show failures from completed pilots that used only part of the dataset.",
+        key="failure_include_partial",
+    )
+    runs = _available_runs(include_partial=include_partial)
     if not runs:
-        st.info("Failure analysis will be available after a completed model evaluation.")
+        st.info("Failure analysis will be available after a completed full evaluation.")
         return
     labels = [_run_label(folder, metadata) for folder, metadata in runs]
     selection = st.selectbox(
