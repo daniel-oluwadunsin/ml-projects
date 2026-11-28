@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import time
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import urlparse
 
 import requests
@@ -33,6 +33,7 @@ class LLMProvider(Protocol):
         messages: list[dict[str, str]],
         *,
         json_mode: bool = False,
+        response_schema: dict[str, Any] | None = None,
         temperature: float = 0.0,
         max_tokens: int = 512,
     ) -> ModelCompletion: ...
@@ -63,6 +64,7 @@ class OpenAICompatibleProvider:
         messages: list[dict[str, str]],
         *,
         json_mode: bool = False,
+        response_schema: dict[str, Any] | None = None,
         temperature: float = 0.0,
         max_tokens: int = 512,
     ) -> ModelCompletion:
@@ -74,6 +76,7 @@ class OpenAICompatibleProvider:
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        del response_schema
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -112,6 +115,7 @@ class OllamaProvider:
         messages: list[dict[str, str]],
         *,
         json_mode: bool = False,
+        response_schema: dict[str, Any] | None = None,
         temperature: float = 0.0,
         max_tokens: int = 512,
     ) -> ModelCompletion:
@@ -119,7 +123,11 @@ class OllamaProvider:
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "format": "json" if json_mode else "",
+            "format": response_schema
+            if json_mode and response_schema
+            else "json"
+            if json_mode
+            else "",
             "options": {"temperature": temperature, "num_predict": max_tokens},
         }
         started = time.perf_counter()
@@ -159,10 +167,11 @@ class MockProvider:
         messages: list[dict[str, str]],
         *,
         json_mode: bool = False,
+        response_schema: dict[str, Any] | None = None,
         temperature: float = 0.0,
         max_tokens: int = 512,
     ) -> ModelCompletion:
-        del temperature, max_tokens
+        del temperature, max_tokens, response_schema
         if json_mode:
             return ModelCompletion(
                 text=(

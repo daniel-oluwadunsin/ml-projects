@@ -6,7 +6,7 @@ import pytest
 
 from scopemem.instruction_memory import InstructionMemory
 from scopemem.llm import ModelCompletion
-from scopemem.models import MessageRecord
+from scopemem.models import InstructionRecord, MessageRecord
 from scopemem.state_analyser import StateAnalyser, StateAnalysisError
 from scopemem.topic_memory import TopicMemory
 
@@ -44,6 +44,17 @@ def valid_analysis(**overrides) -> str:
         "operations": [],
         "referenced_message_ids": [],
         "clarification_needed": False,
+    }
+    result.update(overrides)
+    return json.dumps(result)
+
+
+def compact_analysis(**overrides) -> str:
+    result = {
+        "topic_name": "Scholarship applications",
+        "task_name": "Email draft",
+        "instruction": "Use exactly three paragraphs.",
+        "scope": "topic",
     }
     result.update(overrides)
     return json.dumps(result)
@@ -116,3 +127,57 @@ def test_instructions_from_quoted_text_can_be_flagged_by_analyser() -> None:
     result = StateAnalyser(provider).analyze(message(), TopicMemory(), InstructionMemory())
 
     assert result.instructions[0].quoted_or_document_text is True
+
+
+def test_compact_extraction_is_normalized_to_typed_state() -> None:
+    provider = FixedProvider(compact_analysis())
+
+    result = StateAnalyser(provider).analyze(message(), TopicMemory(), InstructionMemory())
+
+    assert result.topic_name == "Scholarship applications"
+    assert result.task_relationship == "new"
+    assert result.instructions[0].instruction_id == "m1-rule-1"
+    assert result.instructions[0].source_message_id == "m1"
+    assert result.instructions[0].scope_type == "topic"
+    assert result.operations[0].operation == "create"
+    assert "topic_name" in provider.messages[1]["content"]
+
+
+def test_compact_extraction_detects_temporary_conflict() -> None:
+    topic_memory = TopicMemory()
+    topic = topic_memory.create_topic("Scholarship applications", 1)
+    topic_memory.activate_topic(topic.topic_id, 1)
+    task = topic_memory.create_task(topic.topic_id, "First email", 1)
+    instruction_memory = InstructionMemory()
+    instruction_memory.add(
+        InstructionRecord(
+            instruction_id="three-paragraphs",
+            content="Use exactly three paragraphs.",
+            source_message_id="first-rule",
+            source_turn=1,
+            scope_type="topic",
+            applicable_topic_ids=[topic.topic_id],
+            conflict_key="paragraph_count",
+            creation_turn=1,
+            update_turn=1,
+        )
+    )
+    provider = FixedProvider(
+        compact_analysis(
+            task_name="One email",
+            instruction="Use exactly two paragraphs.",
+            scope="task",
+        )
+    )
+    latest = MessageRecord(
+        message_id="m2",
+        role="user",
+        content="For this email only, use exactly two paragraphs.",
+        turn_index=2,
+    )
+    result = StateAnalyser(provider).analyze(latest, topic_memory, instruction_memory)
+
+    assert topic_memory.current_task_id == task.task_id
+    assert result.instructions[0].scope_type == "task"
+    assert result.instructions[0].overrides_instruction_id == "three-paragraphs"
+    assert result.operations[0].operation == "temporary_override"
