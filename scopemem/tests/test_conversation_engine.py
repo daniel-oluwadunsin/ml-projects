@@ -82,7 +82,10 @@ def test_scope_aware_engine_applies_instruction_to_response_context() -> None:
     provider = ScriptedProvider([analysis])
     engine = ConversationEngine(provider)
 
-    result = engine.process_user_message("Write a scholarship email.", "scopemem")
+    result = engine.process_user_message(
+        "For scholarship emails, use exactly three paragraphs. Write a scholarship email.",
+        "scopemem",
+    )
 
     assert result.response == "A controlled response."
     assert result.context is not None
@@ -121,8 +124,10 @@ def test_temporary_override_is_limited_to_one_task_and_original_returns() -> Non
     )
     engine = ConversationEngine(provider)
 
-    first = engine.process_user_message("Write the first email.", "scopemem")
-    second = engine.process_user_message("For this email, use two paragraphs.", "scopemem")
+    first = engine.process_user_message(
+        "For scholarship emails, use exactly three paragraphs.", "scopemem"
+    )
+    second = engine.process_user_message("For this email only, use two paragraphs.", "scopemem")
     third = engine.process_user_message("Write another email.", "scopemem")
 
     assert first.context and first.context.instruction_ids == ["general-three"]
@@ -174,3 +179,22 @@ def test_external_provider_requires_confirmation_before_any_call() -> None:
         engine.process_user_message("Write an email.", "scopemem", confirmed_external=False)
 
     assert not provider.response_prompts
+
+
+def test_internal_state_metadata_is_not_exposed_as_a_user_answer() -> None:
+    class MetadataProvider(ScriptedProvider):
+        def complete(self, messages, *, json_mode=False, **kwargs):
+            if json_mode:
+                return ModelCompletion(json.dumps(state()))
+            return ModelCompletion(
+                "topic_name: scholarship\ntask_name: email\ninstruction: none\nscope: none"
+            )
+
+    engine = ConversationEngine(MetadataProvider())
+
+    result = engine.process_user_message("Write an email.", "scopemem")
+
+    assert result.response is None
+    assert result.error is not None
+    assert "state metadata" in result.error
+    assert [item.role for item in engine.history] == ["user"]

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import json
+import re
 import time
 from dataclasses import dataclass
 
@@ -207,6 +209,20 @@ class ConversationEngine:
                 error=str(exc),
             )
         response_time = completion.latency_seconds or (time.perf_counter() - response_started)
+        if _looks_like_state_metadata(completion.text):
+            return InteractionResult(
+                request=request,
+                response=None,
+                method=method,
+                context=context,
+                analysis=analysis,
+                latency_seconds=analysis_time + response_time,
+                token_count=_sum_optional(analysis_tokens, completion.token_count),
+                error=(
+                    "The model returned state metadata instead of an answer. "
+                    "Try again or select another local model."
+                ),
+            )
         assistant = MessageRecord(
             message_id=f"turn-{current_turn}-assistant",
             role="assistant",
@@ -358,3 +374,21 @@ def _sum_optional(left: int | None, right: int | None) -> int | None:
     if left is None and right is None:
         return None
     return (left or 0) + (right or 0)
+
+
+def _looks_like_state_metadata(text: str) -> bool:
+    try:
+        payload = json.loads(text)
+    except (json.JSONDecodeError, TypeError):
+        payload = None
+    if isinstance(payload, dict) and {
+        "topic_name",
+        "task_name",
+    }.issubset(payload):
+        return True
+    internal_fields = re.findall(
+        r"(?im)^\s*(?:topic_name|topic_relationship|task_name|task_relationship|"
+        r"referenced_message_ids|analysis_note)\s*:",
+        text,
+    )
+    return len(set(internal_fields)) >= 2

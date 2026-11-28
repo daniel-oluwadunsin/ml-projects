@@ -29,7 +29,7 @@ def message(message_id: str = "m1") -> MessageRecord:
     return MessageRecord(
         message_id=message_id,
         role="user",
-        content="Write a scholarship email in exactly three paragraphs.",
+        content="For scholarship emails, use exactly three paragraphs.",
         turn_index=1,
     )
 
@@ -181,3 +181,18 @@ def test_compact_extraction_detects_temporary_conflict() -> None:
     assert result.instructions[0].scope_type == "task"
     assert result.instructions[0].overrides_instruction_id == "three-paragraphs"
     assert result.operations[0].operation == "temporary_override"
+
+
+def test_compact_extraction_does_not_persist_a_request_only_instruction() -> None:
+    provider = FixedProvider(compact_analysis())
+    latest = MessageRecord(
+        message_id="m2",
+        role="user",
+        content="Draft a scholarship email about eligibility.",
+        turn_index=2,
+    )
+
+    result = StateAnalyser(provider).analyze(latest, TopicMemory(), InstructionMemory())
+
+    assert result.instructions == []
+    assert result.operations == []

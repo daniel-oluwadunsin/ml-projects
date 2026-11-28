@@ -72,6 +72,7 @@ class StateAnalyser:
             if "topic_relationship" in parsed:
                 # Keep compatibility with providers and saved prompts that emit the full schema.
                 analysis = StateAnalysis.model_validate(parsed)
+                analysis = _gate_legacy_analysis(analysis, latest_message.content)
             else:
                 extraction = StateExtraction.model_validate(parsed)
                 analysis = self._normalize(
@@ -138,6 +139,8 @@ class StateAnalyser:
         instructions: list[InstructionCandidate] = []
         operations: list[StateOperation] = []
         instruction_text = extraction.instruction.strip()
+        if not _has_explicit_scope_signal(text):
+            instruction_text = ""
         revoke_target = _find_revocation_target(text, instruction_memory)
         if revoke_target:
             operations.append(
@@ -374,6 +377,26 @@ def _matching_instruction(
 
 def _same_text(left: str, right: str) -> bool:
     return _normalized(left) == _normalized(right)
+
+
+def _has_explicit_scope_signal(message: str) -> bool:
+    patterns = (
+        r"\b(always|never|ever|remember|prefer|preference|from now on|whenever)\b",
+        r"\bfor\s+(?:all|every)\b",
+        r"\bfor\s+[^.?!]{1,60}\b(emails?|drafts?|responses?|itineraries|recipes)\b",
+        r"\bwhen\s+(?:we|you|drafting|writing)\b",
+        r"\bkeep\s+(?:every|all|each)\b",
+        r"\bthis\s+[^.?!]{1,40}\bonly\b|\bjust this once\b",
+    )
+    return any(re.search(pattern, message, re.I) for pattern in patterns)
+
+
+def _gate_legacy_analysis(analysis: StateAnalysis, message: str) -> StateAnalysis:
+    if _has_explicit_scope_signal(message):
+        return analysis
+    candidates = [item for item in analysis.instructions if item.quoted_or_document_text]
+    operations = [item for item in analysis.operations if item.operation == "revoke"]
+    return analysis.model_copy(update={"instructions": candidates, "operations": operations})
 
 
 def _find_revocation_target(message: str, memory: InstructionMemory) -> InstructionRecord | None:
