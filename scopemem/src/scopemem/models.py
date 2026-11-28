@@ -147,11 +147,15 @@ class Constraint(Record):
 
 class EvaluationAnnotation(Record):
     request_message_id: str
+    evaluate_response: bool = False
     expected_topic_id: str | None = None
     expected_task_id: str | None = None
     relevant_message_ids: list[str] = Field(default_factory=list)
     applicable_instruction_ids: list[str] = Field(default_factory=list)
     inapplicable_instruction_ids: list[str] = Field(default_factory=list)
+    invalid_instruction_ids: list[str] = Field(default_factory=list)
+    applicable_instruction_source_message_ids: list[str] = Field(default_factory=list)
+    inapplicable_instruction_source_message_ids: list[str] = Field(default_factory=list)
     expected_operations: list[str] = Field(default_factory=list)
     constraints: list[Constraint] = Field(default_factory=list)
     expected_answer_terms: list[str] = Field(default_factory=list)
@@ -164,6 +168,10 @@ class ConversationRecord(Record):
     title: str
     messages: list[MessageRecord]
     annotations: list[EvaluationAnnotation] = Field(default_factory=list)
+    gold_instruction_catalog: list[InstructionRecord] = Field(default_factory=list)
+    gold_rule_constraints: dict[str, Constraint] = Field(default_factory=dict)
+    gold_message_topic_ids: dict[str, str] = Field(default_factory=dict)
+    gold_message_task_ids: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_references(self) -> ConversationRecord:
@@ -176,6 +184,26 @@ class ConversationRecord(Record):
             unknown = set(annotation.relevant_message_ids) - message_ids
             if unknown:
                 raise ValueError(f"Annotation contains unknown message IDs: {sorted(unknown)}")
+            source_ids = set(annotation.applicable_instruction_source_message_ids) | set(
+                annotation.inapplicable_instruction_source_message_ids
+            )
+            if source_ids - message_ids:
+                raise ValueError("Annotation contains an unknown instruction source message.")
+        if set(self.gold_message_topic_ids) - message_ids:
+            raise ValueError("Gold topic map contains an unknown message ID.")
+        if set(self.gold_message_task_ids) - message_ids:
+            raise ValueError("Gold task map contains an unknown message ID.")
+        instruction_ids = {item.instruction_id for item in self.gold_instruction_catalog}
+        if len(instruction_ids) != len(self.gold_instruction_catalog):
+            raise ValueError("Gold instruction IDs must be unique.")
+        for annotation in self.annotations:
+            expected_ids = set(annotation.applicable_instruction_ids)
+            expected_ids |= set(annotation.inapplicable_instruction_ids)
+            expected_ids |= set(annotation.invalid_instruction_ids)
+            if expected_ids - instruction_ids:
+                raise ValueError("Annotation contains an unknown gold instruction ID.")
+        if set(self.gold_rule_constraints) - instruction_ids:
+            raise ValueError("Gold response constraint refers to an unknown instruction.")
         return self
 
 
@@ -193,6 +221,8 @@ class EvaluationResult(Record):
     predicted_topic_id: str | None = None
     predicted_task_id: str | None = None
     predicted_operations: list[str] = Field(default_factory=list)
+    predicted_scope_types: dict[str, ScopeType] = Field(default_factory=dict)
+    predicted_validity: dict[str, ValidityStatus] = Field(default_factory=dict)
     clarification_needed: bool = False
     constraints_passed: int = 0
     constraints_total: int = 0

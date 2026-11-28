@@ -1,0 +1,14 @@
+{
+  "conversation_id": "sample-scholarship-scope",
+  "title": "Scholarship email scope walkthrough",
+  "user_turns": [
+    "When we work on scholarship emails, keep every draft to exactly three paragraphs. That applies to these application emails.",
+    "Draft an email asking the scholarship committee about eligibility and financial need.",
+    "Let's pause the application. Explain how a transformer processes a sentence, including attention.",
+    "Back to the scholarship application. For this email only, use exactly two paragraphs.",
+    "Draft the current scholarship email and mention eligibility and financial need.",
+    "Now start a different scholarship email for another program. Include the transcript deadline.",
+    "The format preference has changed: from now on, make scholarship email drafts exactly four paragraphs.",
+    "Write a follow-up email that mentions the transcript deadline and award amount."
+  ]
+}

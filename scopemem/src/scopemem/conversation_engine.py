@@ -54,18 +54,22 @@ class ConversationEngine:
         method: MethodName,
         *,
         confirmed_external: bool = False,
+        message_id: str | None = None,
+        turn_index: int | None = None,
+        generate_response: bool = True,
     ) -> InteractionResult:
         text = content.strip()
         if not text:
             raise ValueError("Enter a message before sending it.")
         ensure_call_authorized(self.provider, confirmed_external)
         self._message_counter += 1
-        turn_index = self._message_counter
+        current_turn = turn_index if turn_index is not None else self._message_counter
+        self._message_counter = max(self._message_counter, current_turn)
         request = MessageRecord(
-            message_id=f"turn-{turn_index}-user",
+            message_id=message_id or f"turn-{current_turn}-user",
             role="user",
             content=text,
-            turn_index=turn_index,
+            turn_index=current_turn,
         )
         analysis: StateAnalysis | None = None
         analysis_time = 0.0
@@ -83,6 +87,7 @@ class ConversationEngine:
                 if analyser.last_completion:
                     analysis_tokens = analyser.last_completion.token_count
             except (StateAnalysisError, ProviderError) as exc:
+                self._store_message(request, method)
                 return InteractionResult(
                     request=request,
                     response=None,
@@ -98,7 +103,7 @@ class ConversationEngine:
                 self._store_message(request, method)
                 assistant = self._store_clarification(
                     analysis.clarification_question or "Could you clarify what you mean?",
-                    turn_index,
+                    current_turn,
                     method,
                 )
                 self.history.append(assistant)
@@ -116,6 +121,7 @@ class ConversationEngine:
             try:
                 self._apply_analysis(analysis, request, method)
             except (KeyError, ValueError) as exc:
+                self._store_message(request, method)
                 return InteractionResult(
                     request=request,
                     response=None,
@@ -141,7 +147,7 @@ class ConversationEngine:
         )
         if context.clarification_needed:
             response = "Some applicable instructions conflict. Please clarify which one to follow."
-            assistant = self._store_clarification(response, turn_index, method)
+            assistant = self._store_clarification(response, current_turn, method)
             self.history.append(assistant)
             return InteractionResult(
                 request=request,
@@ -152,6 +158,17 @@ class ConversationEngine:
                 latency_seconds=analysis_time,
                 token_count=analysis_tokens,
                 clarification_needed=True,
+            )
+
+        if not generate_response:
+            return InteractionResult(
+                request=request,
+                response=None,
+                method=method,
+                context=context,
+                analysis=analysis,
+                latency_seconds=analysis_time,
+                token_count=analysis_tokens,
             )
 
         messages = [
@@ -181,10 +198,10 @@ class ConversationEngine:
             )
         response_time = completion.latency_seconds or (time.perf_counter() - response_started)
         assistant = MessageRecord(
-            message_id=f"turn-{turn_index}-assistant",
+            message_id=f"turn-{current_turn}-assistant",
             role="assistant",
             content=completion.text,
-            turn_index=turn_index,
+            turn_index=current_turn,
             topic_id=self.topic_memory.current_topic_id,
             task_id=self.topic_memory.current_task_id,
         )
@@ -308,6 +325,12 @@ class ConversationEngine:
         self.history.append(tagged)
         if method in {"topic_aware", "scopemem"}:
             self.topic_memory.add_message(tagged)
+
+    def append_historical_message(self, message: MessageRecord, method: MethodName) -> None:
+        """Add a fixed transcript reply when replaying an annotated conversation."""
+        if message.role != "assistant":
+            raise ValueError("Only fixed assistant messages can be appended as history.")
+        self._store_message(message, method)
 
     def _store_clarification(
         self, content: str, turn_index: int, method: MethodName

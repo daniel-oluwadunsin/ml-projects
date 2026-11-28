@@ -162,7 +162,7 @@ def test_malformed_analysis_does_not_mutate_conversation_state() -> None:
     assert result.error is not None
     assert engine.topic_memory.topics == {}
     assert engine.instruction_memory.records == {}
-    assert engine.history == []
+    assert [message.content for message in engine.history] == ["Write an email."]
 
 
 def test_external_provider_requires_confirmation_before_any_call() -> None:
