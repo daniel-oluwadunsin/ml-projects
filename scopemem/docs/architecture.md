@@ -3,10 +3,10 @@
 ## Runtime path
 
 1. A user message enters the conversation engine. The complete chronological history remains available independently of topic memory.
-2. For topic-aware and ScopeMem methods, the prompted state analyser returns a validated topic/task event and any candidate instruction changes.
+2. For topic-aware and ScopeMem methods, the prompted state analyser returns a compact topic/task event and candidate instruction changes. Validation and deterministic normalization produce typed records; malformed output is rejected.
 3. Topic and task records are updated. ScopeMem additionally creates, revises, temporarily overrides, revokes, or expires instruction records.
 4. Retrieval selects context according to the chosen method. Similarity, topic-aware, and ScopeMem retrieval share the same TF-IDF top-k and character budget. Full history is an unrestricted baseline.
-5. The selected context and current request go to the same configured response provider. The UI shows the selected context, applicable instruction records, and observed request latency.
+5. The selected context and current request go to the same configured response provider. The UI shows the selected context, applicable instruction records, and observed request latency. Responses that appear to expose internal state-analysis metadata are rejected instead of being shown as answers.
 
 ```mermaid
 flowchart LR
@@ -40,4 +40,4 @@ Conversation messages and evaluation annotations are separate fields. The normal
 
 ## Prototype boundary
 
-The analyser is prompt-based; it is not fine-tuned. The dictionary-backed records are local to one conversation session. This architecture supports controlled experiments and explanation, not live application security or durable multi-user memory.
+The default configuration uses `qwen3:0.6b` through local Ollama. The analyser is prompt-based; it is not fine-tuned. The dictionary-backed records are local to one conversation session. This architecture supports controlled experiments and explanation, not live application security or durable multi-user memory. A small local model can still misread user intent, omit constraints, or return malformed state or answers; validation reduces some failure modes but cannot establish correctness.

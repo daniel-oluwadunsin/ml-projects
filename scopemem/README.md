@@ -1,41 +1,48 @@
 # ScopeMem
 
-ScopeMem is a research prototype for evaluating how explicit topic, task, instruction scope, and validity tracking affect conversational context retrieval and instruction following across topic shifts.
+ScopeMem is a research prototype for studying whether explicit topic, task, instruction-scope, and validity tracking can improve context retrieval and instruction following across topic shifts.
 
-The workspace opens without a preloaded conversation or results. A sample scholarship conversation is available only when selected. Evaluation content is synthetic and generated for this project; it is not independently human-validated.
+The application starts with an empty conversation. It makes no model request until you submit a message or start an evaluation. A scholarship conversation can be loaded from the Conversation view when you choose to inspect that workflow.
 
-## Project status
+## Status and limits
 
-This is an exploratory proof of concept, not a production memory or security system. The initial implementation uses a prompted state analyser; fine-tuning is future work. It does not establish that the proposed method improves real-world model behavior.
+This is an exploratory, single-user research prototype. It uses prompted state extraction with a local model; it is not fine-tuned, durable memory, or a security system. The evaluation set is synthetic and template-based, and its automatic answer checks do not establish semantic correctness or real-world benefit. Read [the methodology](docs/research_methodology.md) and [experiment log](docs/experiment_log.md) before interpreting results.
 
-## Setup
+## Requirements and setup
 
-Requirements: Python 3.11–3.14 and [uv](https://docs.astral.sh/uv/).
+Use Python 3.11–3.14 and [uv](https://docs.astral.sh/uv/). ScopeMem defaults to the local Ollama model `qwen3:0.6b`.
 
 ```bash
 uv sync --extra dev
-cp .env.example .env
+ollama pull qwen3:0.6b  # skip if already installed
 uv run streamlit run app.py
 ```
 
-No model request is made on app launch. Context-management comparisons can be run with a local Ollama model or an explicitly configured OpenAI-compatible endpoint. External or potentially chargeable runs require an explicit confirmation in the interface. A clearly marked mock mode is provided for interface and control-flow checks only.
+The app is available at `http://localhost:8501`. The model is called on your machine through Ollama. No cloud request is made by default. An OpenAI-compatible endpoint is optional and requires explicit configuration and confirmation before a potentially chargeable request.
 
-## Project layout
+## Run an evaluation
 
-- `src/scopemem/`: records, topic and instruction memory, state analysis, providers, retrieval, and conversation orchestration.
-- `data/`: reproducible development and evaluation JSONL plus an opt-in sample conversation.
-- `evaluation/`: dataset validation, evaluation commands, metric aggregation, and plotting.
-- `docs/`: architecture, methodology, experiment log, and presentation guide.
-- `presentation/figures/`: generated architecture diagrams and, when genuine results exist, evaluation charts.
-- `screenshots/`: captured application states; mock-mode images are visibly marked.
+Validate the committed synthetic dataset, then run the four-method comparison:
 
-## Research integrity
+```bash
+uv run python -m scopemem.evaluation.generate_dataset --validate-only
+uv run python -m scopemem.evaluation.run_evaluation --provider ollama --model qwen3:0.6b
+uv run python -m scopemem.evaluation.plot_results
+```
 
-The 40-conversation evaluation set is synthetic. Gold annotations are used only by the evaluator and are excluded from normal model inputs. Mock interactions and test runs are kept separate from actual results. Charts are generated only from genuine model evaluations; a missing result is reported as unavailable rather than filled with a placeholder.
+The full run evaluates 40 held-out synthetic conversations with full history, similarity retrieval, topic-aware retrieval, and ScopeMem. It makes approximately 1,360 local model requests and can take a while on a small model. Run a smaller pilot with `--limit 1`; pilot results remain marked partial and are not selected for the final result charts. Evaluation output files are local and ignored by Git. The committed [measured summary](results/summary.json) and [run record](results/summary_metadata.json) contain compact reproducibility data without conversation outputs.
 
-See `docs/research_methodology.md` for experimental controls and metric definitions. Known limitations and the exact models/configurations used are recorded in `docs/experiment_log.md`.
+## Workspace
 
-## Development
+- `src/scopemem/`: typed records, state analysis, topic and instruction memory, retrieval, providers, and conversation orchestration.
+- `data/`: reproducible synthetic train/development/evaluation conversations and the opt-in sample.
+- `evaluation/`: command entry points for dataset validation, fixed-prefix evaluation, and result plots.
+- `docs/`: architecture, experimental methodology, experiment log, and presentation guide.
+- `presentation/figures/`: diagrams and charts generated from the measured run.
+- `screenshots/`: captures of the real application states used in the presentation guide.
+- `results/runs/`: local run output, including response text and detailed per-turn records; excluded from Git.
+
+## Development checks
 
 ```bash
 uv run pytest -q
@@ -43,3 +50,5 @@ uv run ruff check .
 uv run ruff format --check .
 uv run python -m scopemem.evaluation.generate_dataset --validate-only
 ```
+
+See [presentation guide](docs/presentation_guide.md) for a short walkthrough and the generated figures.
