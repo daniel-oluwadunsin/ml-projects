@@ -16,7 +16,7 @@ from contextguard.config import (
 )
 from contextguard.evaluation.runner import ExperimentRunner
 from contextguard.providers.mock import MockProvider
-from contextguard.ui import common
+from contextguard.ui import common, experiments
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PAGE_PATHS = [
@@ -77,3 +77,16 @@ def test_results_pages_explain_empty_state(tmp_path, monkeypatch) -> None:
         app.switch_page(page_path).run()
         assert not app.exception, [exception.message for exception in app.exception]
         assert app.info
+
+
+def test_workspace_runs_context_evaluation(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(experiments, "PROJECT_ROOT", tmp_path)
+    app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=30).run()
+    app.switch_page("pages/experiments.py").run()
+    assert not app.exception, [exception.message for exception in app.exception]
+
+    app.button[0].click().run()
+
+    assert not app.exception, [exception.message for exception in app.exception]
+    assert app.success
+    assert list((tmp_path / "results" / "runs").glob("run_*/metrics.json"))

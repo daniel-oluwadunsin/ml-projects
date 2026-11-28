@@ -230,7 +230,11 @@ def render() -> None:
 
     with st.expander("Advanced settings"):
         col1, col2, col3 = st.columns(3)
-        retrieval_backend = col1.selectbox("Retrieval method", ["tfidf", "sentence_transformers"])
+        retrieval_backend = col1.selectbox(
+            "Retrieval method",
+            ["tfidf", "sentence_transformers"],
+            format_func=lambda value: "TF-IDF" if value == "tfidf" else "Dense embeddings",
+        )
         top_k = col2.number_input("Maximum records", min_value=1, max_value=100, value=5)
         max_context_characters = col3.number_input(
             "Context size limit", min_value=100, max_value=100_000, value=6000, step=100

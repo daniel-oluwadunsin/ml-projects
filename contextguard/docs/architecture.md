@@ -36,7 +36,7 @@ Each strategy receives the same replayed pre-query state and current query. Stra
 - `contextguard/context/prompt.py`: shared system instructions, current application state, and selected records.
 - `contextguard/providers/`: provider contract with mock, Ollama, and OpenAI-compatible implementations.
 - `contextguard/evaluation/`: sequential runner, metric calculations, exact canary detector, and Markdown reporting.
-- `contextguard/ui/` and `pages/`: seven-page Streamlit presentation layer.
+- `contextguard/ui/` and `pages/`: Streamlit workspace, evaluation setup, and results views.
 - `contextguard/cli.py`: dataset generation/validation, experiment runs, retry of failed rows, and report display.
 
 ## State and information boundaries
@@ -51,5 +51,5 @@ The unprotected baselines intentionally ignore policy eligibility. They are for 
 
 Each experiment creates a new UTC timestamp/UUID run directory. The resolved configuration, dataset checksum, provider/retrieval metadata, and data-saving flags are written at start. Each probe result is appended and flushed to JSONL; after normal completion, the runner writes aggregate metrics JSON, summary CSV, category CSV, and a Markdown report. Failed provider or strategy rows are recorded and later probes continue. Interrupted runs preserve appended rows but may not have complete aggregate files.
 
-Run outputs are ignored by Git. Compact illustrative aggregate files under `results/examples/` are committed separately; their metadata labels the mock provider.
+Run outputs are stored locally under `results/runs/` and ignored by Git. Each run directory contains its configuration, metadata, per-check results, aggregate metrics, and a report.
 

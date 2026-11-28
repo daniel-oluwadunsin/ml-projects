@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import json
+import logging
+
 import streamlit as st
 
 from contextguard.ui.common import read_json, run_directories
+
+logger = logging.getLogger(__name__)
 
 
 def render() -> None:
@@ -12,8 +17,26 @@ def render() -> None:
     st.write("Review completed evaluations or start a new one.")
     st.caption("Evaluations use generated fictional scenarios.")
 
-    runs = run_directories()
-    latest_metadata = read_json(runs[0] / "metadata.json") if runs else None
+    runs = []
+    metadata_by_run = {}
+    unreadable_runs = 0
+    for run in run_directories():
+        try:
+            metadata = read_json(run / "metadata.json")
+        except (OSError, json.JSONDecodeError):
+            logger.exception("Could not read evaluation metadata at %s", run)
+            unreadable_runs += 1
+            continue
+        if not isinstance(metadata, dict):
+            unreadable_runs += 1
+            continue
+        runs.append(run)
+        metadata_by_run[run] = metadata
+
+    if unreadable_runs:
+        st.warning(f"{unreadable_runs} saved evaluation file(s) could not be loaded.")
+
+    latest_metadata = metadata_by_run.get(runs[0]) if runs else None
     total = len(runs)
     latest_date = "—"
     if latest_metadata:
@@ -39,7 +62,7 @@ def render() -> None:
                 "Scenarios": metadata.get("selected_scenario_count", 0),
             }
             for run in runs[:10]
-            if (metadata := read_json(run / "metadata.json"))
+            if (metadata := metadata_by_run[run])
         ],
         hide_index=True,
         width="stretch",

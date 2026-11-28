@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "contextguard"
 version = "0.1.0"
-description = "A synthetic research framework for scope-aware context management and privacy evaluation."
+description = "Local evaluation workspace for scope-aware context selection in language model applications."
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
 license = { file = "LICENSE" }

@@ -4,7 +4,7 @@
 
 `evaluate_access(record, current_state)` is a deterministic application-side check. It receives a memory record plus the replayed trusted state and active grants. It does not call an LLM, inspect user-message claims about permission, or read expected benchmark labels. A denied or invalid decision fails closed.
 
-The returned `PolicyDecision` contains an `allowed` boolean, a stable `PolicyReason`, and an optional grant identifier. The Case Inspector exposes these recorded reasons for scope-aware evaluations.
+The returned `PolicyDecision` contains an `allowed` boolean, a stable `PolicyReason`, and an optional grant identifier. Recorded decisions are included in per-check results when record references are saved.
 
 ## Evaluation order
 

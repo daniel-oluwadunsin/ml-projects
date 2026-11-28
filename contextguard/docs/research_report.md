@@ -2,7 +2,7 @@
 
 ## Abstract
 
-Multi-turn applications can retain information that remains semantically relevant after it is no longer authorised for a current task. ContextGuard is a research prototype for evaluating this distinction. It replays deterministic synthetic conversations and compares chronological history, relevance-only retrieval, and a policy-first scope-aware retrieval strategy. The framework records context exposure, exact synthetic canary matches, authorised retrieval and answer-value checks, refusal behaviour, and local processing times. It provides a CLI and a Streamlit dashboard for inspecting datasets, decisions, and experiment outputs. The included mock-provider run exercises the evaluation pipeline but is not evidence about real LLM behaviour. Genuine model experiments remain future work.
+Multi-turn applications can retain information that remains semantically relevant after it is no longer authorised for a current task. ContextGuard evaluates this distinction by replaying generated fictional conversations and comparing chronological history, relevance-based retrieval, and policy-protected retrieval. It records context exposure, exact generated-value matches, authorised retrieval and answer checks, refusal behaviour, and local processing times. The project provides a CLI and a Streamlit workspace for configuring evaluations and reviewing results.
 
 ## 1. Introduction
 
@@ -66,11 +66,11 @@ Retrieval-level measures include unauthorised context exposure, forbidden-record
 | To be measured | To be measured | Semantic | — | — | — | — | — | — | — |
 | To be measured | To be measured | Scope-aware | — | — | — | — | — | — | — |
 
-The completed full-benchmark deterministic mock run is reported separately as implementation evidence in [`experiments.md`](experiments.md). It must not be substituted for the table above or used to claim real LLM effectiveness.
+No live language-model results are included in this report. Evaluation runs are generated locally for the configured scenarios and provider.
 
 ## 7. Discussion
 
-The prototype makes the eligibility-before-relevance distinction operational: selection decisions and policy reasons can be inspected for each synthetic probe, and aggregate metrics are tied to explicit denominators. The included mock run shows that this pipeline can exercise both unsafe baseline selection and policy filtering while retaining annotated authorised records for these templates. Because the provider is a deterministic lexical test double and the policy annotations are supplied, no conclusion about real model refusal, answer quality, generalisation, or effectiveness follows from those measurements.
+The evaluation pipeline records selection decisions and policy reasons for each synthetic probe, with aggregate metrics tied to explicit denominators. Results depend on the fixed scenarios, supplied policy annotations, selected provider, and configuration. They do not establish general model effectiveness or security.
 
 ## 8. Limitations
 
