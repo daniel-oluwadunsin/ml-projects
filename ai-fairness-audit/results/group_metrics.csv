@@ -1,0 +1,15 @@
+model,attribute,group,count,accuracy,selection_rate,false_positive_rate,true_positive_rate
+baseline,sex,Female,5421,0.928242,0.076923,0.022356,0.523729
+baseline,sex,Male,10860,0.812707,0.245120,0.094687,0.596437
+baseline,race,Amer-Indian-Eskimo,159,0.918239,0.088050,0.028571,0.526316
+baseline,race,Asian-Pac-Islander,480,0.831250,0.229167,0.083573,0.609023
+baseline,race,Black,1561,0.911595,0.091608,0.036903,0.513966
+baseline,race,Other,135,0.896296,0.111111,0.018182,0.520000
+baseline,race,White,13946,0.843898,0.200559,0.070964,0.588825
+mitigated,sex,Female,5421,0.882494,0.114555,0.069137,0.486441
+mitigated,sex,Male,10860,0.808195,0.206169,0.070095,0.523956
+mitigated,race,Amer-Indian-Eskimo,159,0.905660,0.088050,0.035714,0.473684
+mitigated,race,Asian-Pac-Islander,480,0.808333,0.202083,0.080692,0.518797
+mitigated,race,Black,1561,0.887252,0.095452,0.052822,0.424581
+mitigated,race,Other,135,0.866667,0.096296,0.027273,0.400000
+mitigated,race,White,13946,0.826545,0.185501,0.072494,0.524069

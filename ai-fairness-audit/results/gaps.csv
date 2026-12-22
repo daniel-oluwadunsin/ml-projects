@@ -1,0 +1,5 @@
+model,attribute,accuracy,selection_rate,false_positive_rate,true_positive_rate
+baseline,sex,0.115535,0.168197,0.072331,0.072709
+baseline,race,0.086989,0.141116,0.065392,0.095056
+mitigated,sex,0.074299,0.091615,0.000958,0.037515
+mitigated,race,0.097327,0.114033,0.053419,0.124069
