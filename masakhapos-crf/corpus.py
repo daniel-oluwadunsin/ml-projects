@@ -2,6 +2,8 @@
 
 from hashlib import sha256
 from pathlib import Path
+import shutil
+import subprocess
 from urllib.request import urlopen
 import unicodedata
 
@@ -23,8 +25,15 @@ def load_split(language: str, split: str) -> list[list[tuple[str, str]]]:
     expected = HASHES[key]
     path = CACHE / f"{key}.txt"
     if not path.exists():
-        with urlopen(f"{BASE_URL}/{key}.txt", timeout=60) as response:
-            content = response.read()
+        url = f"{BASE_URL}/{key}.txt"
+        if shutil.which("curl"):
+            content = subprocess.run(
+                ["curl", "--fail", "--location", "--silent", "--show-error", "--max-time", "90", url],
+                check=True, capture_output=True,
+            ).stdout
+        else:
+            with urlopen(url, timeout=60) as response:
+                content = response.read()
         if sha256(content).hexdigest() != expected:
             raise ValueError(f"Unexpected checksum for {key}")
         path.parent.mkdir(parents=True, exist_ok=True)
