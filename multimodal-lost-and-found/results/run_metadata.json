@@ -1,0 +1,9 @@
+{
+  "queries": 24,
+  "candidates": 24,
+  "data": "synthetic paired illustrations",
+  "clip_model": "openai/clip-vit-base-patch32",
+  "clip_revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+  "fusion": "equal mean of normalized text and image vectors, then normalize",
+  "tfidf": "word unigrams and bigrams, sublinear term frequency"
+}
