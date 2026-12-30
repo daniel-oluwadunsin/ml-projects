@@ -1,0 +1,13 @@
+numpy
+pandas
+scikit-learn
+torch>=2.6,<3
+transformers>=4.48,<5
+streamlit
+pillow
+soundfile
+scipy
+matplotlib
+notebook
+nbconvert
+ipykernel
