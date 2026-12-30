@@ -1,0 +1,33 @@
+{
+  "removed_duplicate_sentences": {
+    "train": 6,
+    "dev": 1,
+    "test": 4
+  },
+  "metrics": {
+    "unrestored": {
+      "character_error_rate": 0.44390050067551456,
+      "word_accuracy": 0.21114572516441676,
+      "character_edits": 27928,
+      "reference_characters": 62915,
+      "correct_words": 3660,
+      "words": 17334
+    },
+    "classical": {
+      "character_error_rate": 0.11846141619645553,
+      "word_accuracy": 0.7439136956270913,
+      "character_edits": 7453,
+      "reference_characters": 62915,
+      "correct_words": 12895,
+      "words": 17334
+    },
+    "transformer": {
+      "character_error_rate": 0.10081856473019153,
+      "word_accuracy": 0.8099688473520249,
+      "character_edits": 6343,
+      "reference_characters": 62915,
+      "correct_words": 14040,
+      "words": 17334
+    }
+  }
+}
