@@ -1,0 +1,11 @@
+numpy
+pandas
+scikit-learn
+torch>=2.6,<3
+transformers>=4.48,<5
+sentencepiece
+streamlit
+matplotlib
+notebook
+nbconvert
+ipykernel
